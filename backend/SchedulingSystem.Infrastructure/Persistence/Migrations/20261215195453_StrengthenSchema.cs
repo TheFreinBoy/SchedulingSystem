@@ -528,11 +528,6 @@ namespace SchedulingSystem.Infrastructure.Persistence.Migrations
                 table: "employees",
                 sql: "btrim(first_name) <> '' AND btrim(last_name) <> ''");
 
-            migrationBuilder.AddCheckConstraint(
-                name: "ck_employees_pattern",
-                table: "employees",
-                sql: "work_days_pattern > 0 AND off_days_pattern > 0");
-
             // Перенесення наявних даних до нової структури.
             migrationBuilder.Sql("""
                 INSERT INTO absence_types (name) VALUES
@@ -584,6 +579,11 @@ namespace SchedulingSystem.Infrastructure.Persistence.Migrations
                     ALTER COLUMN end_time DROP DEFAULT;
                 ALTER TABLE employee_availabilities ALTER COLUMN absence_type_id DROP DEFAULT;
                 """);
+
+            migrationBuilder.AddCheckConstraint(
+                name: "ck_employees_pattern",
+                table: "employees",
+                sql: "work_days_pattern > 0 AND off_days_pattern > 0");
 
             migrationBuilder.DropColumn(
                 name: "PasswordHash",
