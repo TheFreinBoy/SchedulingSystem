@@ -41,7 +41,9 @@ public class ScheduleService(
                 sa.ShiftTypeId,
                 sa.ShiftType?.Name ?? string.Empty,
                 sa.ShiftType?.ShortCode ?? string.Empty,
-                sa.Status))
+                sa.Status,
+                sa.StartTime,
+                sa.EndTime))
             .ToList();
     }
 
@@ -59,27 +61,26 @@ public class ScheduleService(
         UpsertShiftAssignmentRequest request,
         CancellationToken cancellationToken = default)
     {
-        _ = await shiftTypeRepository.GetByIdAsync(request.ShiftTypeId, cancellationToken)
+        var shiftType = await shiftTypeRepository.GetByIdAsync(request.ShiftTypeId, cancellationToken)
             ?? throw new DomainValidationException("Тип зміни не знайдено.");
 
         var warning = await ValidateEmployeeAssignmentAsync(
             request.EmployeeId,
             request.Date,
-            request.ShiftTypeId,
+            shiftType,
             excludeAssignmentId: null,
+            fixedTime: null,
             warningPrefix: "Зміну збережено з попередженням",
             doubleBookingError: "Працівник вже має призначену зміну на цю дату.",
             cancellationToken);
 
-        var assignment = new ShiftAssignment
-        {
-            Date = request.Date,
-            EmployeeId = request.EmployeeId,
-            ShiftTypeId = request.ShiftTypeId,
-            Status = request.EmployeeId.HasValue
+        var assignment = new ShiftAssignment(
+            request.Date,
+            shiftType,
+            request.EmployeeId,
+            request.EmployeeId.HasValue
                 ? ShiftAssignmentStatuses.Manual
-                : ShiftAssignmentStatuses.Unassigned
-        };
+                : ShiftAssignmentStatuses.Unassigned);
 
         shiftAssignmentRepository.Add(assignment);
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -97,21 +98,27 @@ public class ScheduleService(
         var assignment = await shiftAssignmentRepository.GetByIdAsync(id, cancellationToken)
             ?? throw new NotFoundException("Призначення не знайдено.");
 
-        _ = await shiftTypeRepository.GetByIdAsync(request.ShiftTypeId, cancellationToken)
+        var shiftType = await shiftTypeRepository.GetByIdAsync(request.ShiftTypeId, cancellationToken)
             ?? throw new DomainValidationException("Тип зміни не знайдено.");
+
+        // Зафіксований час зберігається, доки не змінено тип зміни. Вакантний слот отримує актуальний час.
+        bool keepsTime = assignment.EmployeeId.HasValue && assignment.ShiftTypeId == shiftType.Id;
 
         var warning = await ValidateEmployeeAssignmentAsync(
             request.EmployeeId,
             request.Date,
-            request.ShiftTypeId,
+            shiftType,
             excludeAssignmentId: id,
+            fixedTime: keepsTime ? (assignment.StartTime, assignment.EndTime) : null,
             warningPrefix: "Зміну оновлено з попередженням",
             doubleBookingError: "Працівник вже має іншу зміну на цю дату.",
             cancellationToken);
 
         assignment.Date = request.Date;
         assignment.EmployeeId = request.EmployeeId;
-        assignment.ShiftTypeId = request.ShiftTypeId;
+        if (!keepsTime)
+            assignment.ApplyShiftType(shiftType);
+
         assignment.Status = request.EmployeeId.HasValue
             ? ShiftAssignmentStatuses.Manual
             : ShiftAssignmentStatuses.Unassigned;
@@ -190,8 +197,9 @@ public class ScheduleService(
     private async Task<string?> ValidateEmployeeAssignmentAsync(
         int? employeeId,
         DateOnly date,
-        int shiftTypeId,
+        ShiftType shiftType,
         int? excludeAssignmentId,
+        (TimeOnly Start, TimeOnly End)? fixedTime,
         string warningPrefix,
         string doubleBookingError,
         CancellationToken cancellationToken)
@@ -205,8 +213,9 @@ public class ScheduleService(
         var violations = await validationService.ValidateSingleAssignmentAsync(
             employeeId.Value,
             date,
-            shiftTypeId,
+            shiftType,
             excludeAssignmentId,
+            fixedTime,
             cancellationToken);
 
         if (violations.Any(v => v.Code == ScheduleRuleCodes.DoubleBooking))

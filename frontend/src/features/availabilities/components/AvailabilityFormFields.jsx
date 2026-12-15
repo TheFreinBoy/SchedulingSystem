@@ -1,12 +1,11 @@
-import { TextField, MenuItem, Stack, Box, Chip } from '@mui/material';
+import { TextField, MenuItem, Stack } from '@mui/material';
 import { inputSx } from '../../../theme/uiStyles';
 import { formatEmployeeFullName } from '../../../utils/formatters';
-
-const QUICK_REASONS = ['Відпустка', 'Лікарняний', 'Відгул', 'Особисті обставини'];
 
 export default function AvailabilityFormFields({
     formData,
     employees,
+    absenceTypes,
     onChangeField,
 }) {
     const handleStartDateChange = (e) => {
@@ -55,32 +54,31 @@ export default function AvailabilityFormFields({
                 />
             </Stack>
 
-            <Box>
-                <TextField
-                    label="Причина"
-                    fullWidth
-                    value={formData.reason}
-                    onChange={(e) => onChangeField('reason', e.target.value)}
-                    sx={inputSx}
-                />
-                <Stack direction="row" spacing={1} sx={{ mt: 1, flexWrap: 'wrap', gap: 0.8 }}>
-                    {QUICK_REASONS.map((preset) => (
-                        <Chip
-                            key={preset}
-                            label={preset}
-                            size="small"
-                            onClick={() => onChangeField('reason', preset)}
-                            sx={{
-                                bgcolor: formData.reason === preset ? 'rgba(180, 248, 44, 0.2)' : '#1D1A1A',
-                                color: formData.reason === preset ? '#B4F82C' : '#989898',
-                                border: '1px solid rgba(255, 255, 255, 0.08)',
-                                fontWeight: 600,
-                                '&:hover': { bgcolor: 'rgba(180, 248, 44, 0.14)', color: '#B4F82C' },
-                            }}
-                        />
-                    ))}
-                </Stack>
-            </Box>
+            <TextField
+                select
+                label="Причина"
+                fullWidth
+                value={formData.absenceTypeId}
+                onChange={(e) => onChangeField('absenceTypeId', e.target.value)}
+                sx={inputSx}
+            >
+                {absenceTypes.map((type) => (
+                    <MenuItem key={type.id} value={type.id}>
+                        {type.name}
+                    </MenuItem>
+                ))}
+            </TextField>
+
+            <TextField
+                label="Коментар (необов'язково)"
+                fullWidth
+                multiline
+                maxRows={4}
+                slotProps={{ htmlInput: { maxLength: 500 } }}
+                value={formData.comment}
+                onChange={(e) => onChangeField('comment', e.target.value)}
+                sx={inputSx}
+            />
         </>
     );
 }

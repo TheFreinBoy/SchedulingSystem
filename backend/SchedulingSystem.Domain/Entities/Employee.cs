@@ -1,8 +1,8 @@
-using SchedulingSystem.Domain.Constants;
+using SchedulingSystem.Domain.Common;
 
 namespace SchedulingSystem.Domain.Entities;
 
-public class Employee
+public class Employee : AuditableEntity
 {
     public const int DefaultMaxWeeklyHours = 40;
     public const int DefaultWorkDaysPattern = 5;
@@ -18,11 +18,11 @@ public class Employee
     public int OffDaysPattern { get; set; } = DefaultOffDaysPattern;
 
     public bool IsActive { get; set; } = true;
-    public string Role { get; set; } = UserRoles.Employee;
-    public string? PasswordHash { get; set; }
 
     public int PositionId { get; set; }
     public Position? Position { get; set; }
+
+    public User? User { get; set; }
 
     public ICollection<ShiftAssignment> ShiftAssignments { get; set; } = [];
     public ICollection<EmployeeAvailability> Availabilities { get; set; } = [];

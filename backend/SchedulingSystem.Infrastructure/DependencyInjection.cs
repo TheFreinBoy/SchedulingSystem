@@ -24,6 +24,7 @@ public static class DependencyInjection
         services.AddScoped<IPositionRepository, PositionRepository>();
         services.AddScoped<IEmployeeRepository, EmployeeRepository>();
         services.AddScoped<IShiftTypeRepository, ShiftTypeRepository>();
+        services.AddScoped<IAbsenceTypeRepository, AbsenceTypeRepository>();
         services.AddScoped<IEmployeeAvailabilityRepository, EmployeeAvailabilityRepository>();
         services.AddScoped<IShiftAssignmentRepository, ShiftAssignmentRepository>();
 

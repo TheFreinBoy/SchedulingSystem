@@ -1,6 +1,8 @@
+using SchedulingSystem.Domain.Common;
+
 namespace SchedulingSystem.Domain.Entities;
 
-public class Position
+public class Position : AuditableEntity
 {
     public int Id { get; set; }
     public required string Name { get; set; }

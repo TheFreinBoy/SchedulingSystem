@@ -16,6 +16,7 @@ export default function AvailabilitiesPage() {
     const {
         filteredAvailabilities,
         employees,
+        absenceTypes,
         positionColorMap,
         employeePositionIdMap,
         selectedEmployeeFilter,
@@ -33,7 +34,8 @@ export default function AvailabilitiesPage() {
         employeeId: '',
         startDate: getTodayStr(),
         endDate: getTodayStr(),
-        reason: 'Відпустка',
+        absenceTypeId: '',
+        comment: '',
     });
     const [errorMsg, setErrorMsg] = useState('');
 
@@ -52,7 +54,8 @@ export default function AvailabilitiesPage() {
             employeeId: activeEmployees.length > 0 ? activeEmployees[0].id : '',
             startDate: getTodayStr(),
             endDate: getTodayStr(),
-            reason: 'Відпустка',
+            absenceTypeId: absenceTypes[0]?.id ?? '',
+            comment: '',
         });
         setErrorMsg('');
         setDialogOpen(true);
@@ -64,7 +67,8 @@ export default function AvailabilitiesPage() {
             employeeId: item.employeeId,
             startDate: item.startDate,
             endDate: item.endDate,
-            reason: item.reason || '',
+            absenceTypeId: item.absenceTypeId,
+            comment: item.comment || '',
         });
         setErrorMsg('');
         setDialogOpen(true);
@@ -79,8 +83,8 @@ export default function AvailabilitiesPage() {
             setErrorMsg('Кінцева дата не може бути ранішою за початкову.');
             return;
         }
-        if (!formData.reason.trim()) {
-            setErrorMsg('Вкажіть причину відсутності.');
+        if (!formData.absenceTypeId) {
+            setErrorMsg('Оберіть причину відсутності.');
             return;
         }
 
@@ -177,6 +181,7 @@ export default function AvailabilitiesPage() {
                 <AvailabilityFormFields
                     formData={formData}
                     employees={selectableEmployees}
+                    absenceTypes={absenceTypes}
                     onChangeField={handleChangeField}
                 />
             </CrudFormDialog>

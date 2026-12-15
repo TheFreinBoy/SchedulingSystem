@@ -4,8 +4,8 @@ public record ShiftTypeDto(
     int Id,
     string Name,
     string ShortCode,
-    TimeSpan StartTime,
-    TimeSpan EndTime,
+    TimeOnly StartTime,
+    TimeOnly EndTime,
     int RequiredStaffCount,
     int PositionId,
     string PositionName);
@@ -13,7 +13,7 @@ public record ShiftTypeDto(
 public record UpsertShiftTypeRequest(
     string Name,
     string ShortCode,
-    TimeSpan StartTime,
-    TimeSpan EndTime,
+    TimeOnly StartTime,
+    TimeOnly EndTime,
     int RequiredStaffCount,
     int PositionId);

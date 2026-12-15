@@ -9,6 +9,8 @@ public interface IAvailabilityService
         int? employeeId = null,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<AbsenceTypeDto>> GetAbsenceTypesAsync(CancellationToken cancellationToken = default);
+
     Task<ActionMessageResponse> CreateAsync(
         UpsertAvailabilityRequest request,
         CancellationToken cancellationToken = default);

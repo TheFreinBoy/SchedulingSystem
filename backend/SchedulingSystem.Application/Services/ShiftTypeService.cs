@@ -1,6 +1,7 @@
 using SchedulingSystem.Application.DTOs.ShiftTypes;
 using SchedulingSystem.Application.Interfaces.Persistence;
 using SchedulingSystem.Application.Interfaces.Services;
+using SchedulingSystem.Domain.Constants;
 using SchedulingSystem.Domain.Entities;
 using SchedulingSystem.Domain.Exceptions;
 
@@ -29,10 +30,13 @@ public class ShiftTypeService(
         var position = await positionRepository.GetByIdAsync(request.PositionId, cancellationToken)
             ?? throw new DomainValidationException("Посада не знайдена.");
 
+        var shortCode = request.ShortCode.Trim().ToUpperInvariant();
+        await EnsureShortCodeIsUniqueAsync(request.PositionId, shortCode, excludeId: null, cancellationToken);
+
         var shiftType = new ShiftType
         {
             Name = request.Name.Trim(),
-            ShortCode = request.ShortCode.Trim().ToUpperInvariant(),
+            ShortCode = shortCode,
             StartTime = request.StartTime,
             EndTime = request.EndTime,
             RequiredStaffCount = request.RequiredStaffCount,
@@ -58,8 +62,11 @@ public class ShiftTypeService(
         var position = await positionRepository.GetByIdAsync(request.PositionId, cancellationToken)
             ?? throw new DomainValidationException("Посада не знайдена.");
 
+        var shortCode = request.ShortCode.Trim().ToUpperInvariant();
+        await EnsureShortCodeIsUniqueAsync(request.PositionId, shortCode, excludeId: id, cancellationToken);
+
         shiftType.Name = request.Name.Trim();
-        shiftType.ShortCode = request.ShortCode.Trim().ToUpperInvariant();
+        shiftType.ShortCode = shortCode;
         shiftType.StartTime = request.StartTime;
         shiftType.EndTime = request.EndTime;
         shiftType.RequiredStaffCount = request.RequiredStaffCount;
@@ -82,6 +89,16 @@ public class ShiftTypeService(
         await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
+    private async Task EnsureShortCodeIsUniqueAsync(
+        int positionId,
+        string shortCode,
+        int? excludeId,
+        CancellationToken cancellationToken)
+    {
+        if (await shiftTypeRepository.ExistsByShortCodeAsync(positionId, shortCode, excludeId, cancellationToken))
+            throw new ConflictException($"Для цієї посади вже існує тип зміни з кодом «{shortCode}».");
+    }
+
     private static void ValidateShiftTypeFields(UpsertShiftTypeRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.Name))
@@ -89,6 +106,15 @@ public class ShiftTypeService(
 
         if (string.IsNullOrWhiteSpace(request.ShortCode))
             throw new DomainValidationException("Короткий код зміни не може бути порожнім.");
+
+        if (request.Name.Trim().Length > FieldLengths.ShiftTypeName)
+            throw new DomainValidationException($"Назва типу зміни не може бути довшою за {FieldLengths.ShiftTypeName} символів.");
+
+        if (request.ShortCode.Trim().Length > FieldLengths.ShiftTypeShortCode)
+            throw new DomainValidationException($"Короткий код зміни не може бути довшим за {FieldLengths.ShiftTypeShortCode} символів.");
+
+        if (request.StartTime == request.EndTime)
+            throw new DomainValidationException("Час початку та завершення зміни не можуть збігатися.");
 
         if (request.RequiredStaffCount <= 0)
             throw new DomainValidationException("Кількість необхідного персоналу має бути не меншою за 1.");

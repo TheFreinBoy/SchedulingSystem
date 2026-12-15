@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using SchedulingSystem.Domain.Constants;
 using SchedulingSystem.Domain.Entities;
 
 namespace SchedulingSystem.Infrastructure.Persistence.Configurations;
@@ -8,7 +9,12 @@ public class EmployeeAvailabilityConfiguration : IEntityTypeConfiguration<Employ
 {
     public void Configure(EntityTypeBuilder<EmployeeAvailability> builder)
     {
-        builder.ToTable("EmployeeAvailabilities");
+        // Перетин періодів одного працівника забороняє EXCLUDE-обмеження
+        // ex_employee_availabilities_no_overlap (SQL у міграції).
+        builder.ToTable("EmployeeAvailabilities", t =>
+            t.HasCheckConstraint("ck_employee_availabilities_dates", "end_date >= start_date"));
+
+        builder.Property(a => a.Comment).HasMaxLength(FieldLengths.AbsenceComment);
 
         builder.HasIndex(a => new { a.EmployeeId, a.StartDate, a.EndDate });
 
@@ -16,5 +22,10 @@ public class EmployeeAvailabilityConfiguration : IEntityTypeConfiguration<Employ
             .WithMany(e => e.Availabilities)
             .HasForeignKey(a => a.EmployeeId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasOne(a => a.AbsenceType)
+            .WithMany(t => t.Availabilities)
+            .HasForeignKey(a => a.AbsenceTypeId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

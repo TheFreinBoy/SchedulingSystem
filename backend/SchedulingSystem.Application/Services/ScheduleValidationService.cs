@@ -19,9 +19,9 @@ public class ScheduleValidationService(
         DateOnly date,
         ShiftType targetShift,
         IReadOnlyCollection<ShiftAssignment> knownAssignments,
-        IReadOnlyDictionary<int, ShiftType> shiftTypesMap,
         int? excludeAssignmentId = null,
-        bool checkForwardPatternGap = true)
+        bool checkForwardPatternGap = true,
+        (TimeOnly Start, TimeOnly End)? fixedTime = null)
     {
         var violations = new List<RuleViolation>();
 
@@ -42,7 +42,7 @@ public class ScheduleValidationService(
         {
             violations.Add(new RuleViolation(
                 ScheduleRuleCodes.Unavailable,
-                $"Працівник недоступний у цю дату ({availabilityConflict.Reason})."));
+                $"Працівник недоступний у цю дату ({availabilityConflict.AbsenceType?.Name ?? "відсутність"})."));
         }
 
         var empAssignments = knownAssignments
@@ -57,13 +57,14 @@ public class ScheduleValidationService(
                 "Працівник вже має зміну на цю дату."));
         }
 
-        var (currStart, currEnd) = targetShift.GetShiftWindow(date);
+        // Для вже збереженого призначення діє зафіксований у ньому час, а не поточний час типу зміни.
+        var (shiftStart, shiftEnd) = fixedTime ?? (targetShift.StartTime, targetShift.EndTime);
+        var (currStart, currEnd) = ShiftTimeHelper.GetWindow(date, shiftStart, shiftEnd);
 
         var yesterdayAssignment = empAssignments.FirstOrDefault(sa => sa.Date == date.AddDays(-1));
-        if (yesterdayAssignment != null &&
-            shiftTypesMap.TryGetValue(yesterdayAssignment.ShiftTypeId, out var prevShift))
+        if (yesterdayAssignment != null)
         {
-            var (_, prevEnd) = prevShift.GetShiftWindow(yesterdayAssignment.Date);
+            var (_, prevEnd) = yesterdayAssignment.GetShiftWindow();
             double restHours = Math.Round((currStart - prevEnd).TotalHours, 1);
             if (restHours < MinRestHoursBetweenShifts)
             {
@@ -74,10 +75,9 @@ public class ScheduleValidationService(
         }
 
         var tomorrowAssignment = empAssignments.FirstOrDefault(sa => sa.Date == date.AddDays(1));
-        if (tomorrowAssignment != null &&
-            shiftTypesMap.TryGetValue(tomorrowAssignment.ShiftTypeId, out var nextShift))
+        if (tomorrowAssignment != null)
         {
-            var (nextStart, _) = nextShift.GetShiftWindow(tomorrowAssignment.Date);
+            var (nextStart, _) = tomorrowAssignment.GetShiftWindow();
             double restHours = Math.Round((nextStart - currEnd).TotalHours, 1);
             if (restHours < MinRestHoursBetweenShifts)
             {
@@ -168,10 +168,10 @@ public class ScheduleValidationService(
         var (weekStart, weekEnd) = DateWeekHelper.GetWeekBounds(date);
 
         double existingWeekHours = empAssignments
-            .Where(sa => sa.Date >= weekStart && sa.Date <= weekEnd && shiftTypesMap.ContainsKey(sa.ShiftTypeId))
-            .Sum(sa => shiftTypesMap[sa.ShiftTypeId].GetDurationHours());
+            .Where(sa => sa.Date >= weekStart && sa.Date <= weekEnd)
+            .Sum(sa => sa.GetDurationHours());
 
-        double totalWeekHours = Math.Round(existingWeekHours + targetShift.GetDurationHours(), 1);
+        double totalWeekHours = Math.Round(existingWeekHours + ShiftTimeHelper.GetDurationHours(shiftStart, shiftEnd), 1);
         double maxWeeklyHours = employee.GetEffectiveMaxWeeklyHours();
 
         if (totalWeekHours > maxWeeklyHours)
@@ -187,15 +187,13 @@ public class ScheduleValidationService(
     public async Task<List<RuleViolation>> ValidateSingleAssignmentAsync(
         int employeeId,
         DateOnly date,
-        int shiftTypeId,
+        ShiftType targetShift,
         int? excludeAssignmentId = null,
+        (TimeOnly Start, TimeOnly End)? fixedTime = null,
         CancellationToken cancellationToken = default)
     {
         var employee = await employeeRepository.GetByIdWithAvailabilitiesAsync(employeeId, cancellationToken);
-        var allShiftTypes = await shiftTypeRepository.GetAllAsync(cancellationToken);
-        var shiftTypesMap = allShiftTypes.ToDictionary(st => st.Id);
-
-        if (employee == null || !shiftTypesMap.TryGetValue(shiftTypeId, out var targetShift))
+        if (employee == null)
             return [];
 
         var nearbyAssignments = await shiftAssignmentRepository.GetInDateRangeAsync(
@@ -209,8 +207,8 @@ public class ScheduleValidationService(
             date,
             targetShift,
             nearbyAssignments,
-            shiftTypesMap,
-            excludeAssignmentId);
+            excludeAssignmentId,
+            fixedTime: fixedTime);
     }
 
     public async Task<ScheduleAuditReportDto> AuditScheduleAsync(
@@ -287,9 +285,9 @@ public class ScheduleValidationService(
                 assignment.Date,
                 shift,
                 allAssignments,
-                shiftTypesMap,
                 excludeAssignmentId: assignment.Id,
-                checkForwardPatternGap: false);
+                checkForwardPatternGap: false,
+                fixedTime: (assignment.StartTime, assignment.EndTime));
 
             string shortName = emp.GetShortName();
             foreach (var v in itemViolations.Where(v => v.Code != ScheduleRuleCodes.WeeklyOvertime))
@@ -313,9 +311,8 @@ public class ScheduleValidationService(
                 double weekHours = allAssignments
                     .Where(sa => sa.EmployeeId == emp.Id &&
                                  sa.Date >= weekStart &&
-                                 sa.Date <= weekEnd &&
-                                 shiftTypesMap.ContainsKey(sa.ShiftTypeId))
-                    .Sum(sa => shiftTypesMap[sa.ShiftTypeId].GetDurationHours());
+                                 sa.Date <= weekEnd)
+                    .Sum(sa => sa.GetDurationHours());
 
                 double maxHours = emp.GetEffectiveMaxWeeklyHours();
                 if (weekHours > maxHours)
@@ -338,8 +335,8 @@ public class ScheduleValidationService(
             avgWorkload = targetActiveEmployees.Average(emp =>
             {
                 double worked = periodAssignments
-                    .Where(sa => sa.EmployeeId == emp.Id && shiftTypesMap.ContainsKey(sa.ShiftTypeId))
-                    .Sum(sa => shiftTypesMap[sa.ShiftTypeId].GetDurationHours());
+                    .Where(sa => sa.EmployeeId == emp.Id)
+                    .Sum(sa => sa.GetDurationHours());
 
                 double expected = emp.GetEffectiveMaxWeeklyHours() * weeksFactor;
                 return Math.Min(100.0, (worked / expected) * 100.0);

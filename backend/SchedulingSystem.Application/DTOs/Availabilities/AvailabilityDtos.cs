@@ -8,10 +8,15 @@ public record EmployeeAvailabilityDto(
     DateOnly StartDate,
     DateOnly EndDate,
     int DaysCount,
-    string Reason);
+    int AbsenceTypeId,
+    string AbsenceTypeName,
+    string? Comment);
 
 public record UpsertAvailabilityRequest(
     int EmployeeId,
     DateOnly StartDate,
     DateOnly EndDate,
-    string Reason);
+    int AbsenceTypeId,
+    string? Comment = null);
+
+public record AbsenceTypeDto(int Id, string Name);

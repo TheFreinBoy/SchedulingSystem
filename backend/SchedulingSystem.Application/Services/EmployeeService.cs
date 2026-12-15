@@ -3,6 +3,7 @@ using SchedulingSystem.Application.DTOs.Employees;
 using SchedulingSystem.Application.Interfaces.Persistence;
 using SchedulingSystem.Application.Interfaces.Services;
 using SchedulingSystem.Domain.Common;
+using SchedulingSystem.Domain.Constants;
 using SchedulingSystem.Domain.Entities;
 using SchedulingSystem.Domain.Exceptions;
 
@@ -22,11 +23,7 @@ public class EmployeeService(
         return employees
             .Select(e =>
             {
-                var weekHours = Math.Round(
-                    e.ShiftAssignments
-                        .Where(sa => sa.ShiftType != null)
-                        .Sum(sa => sa.ShiftType!.GetDurationHours()),
-                    1);
+                var weekHours = Math.Round(e.ShiftAssignments.Sum(sa => sa.GetDurationHours()), 1);
 
                 return MapToDto(e, e.Position?.Name ?? string.Empty, weekHours);
             })
@@ -40,6 +37,7 @@ public class EmployeeService(
         ValidateEmployeeFields(
             request.FirstName,
             request.LastName,
+            request.MiddleName,
             request.Email,
             request.MaxHoursPerWeek,
             request.WorkDaysPattern,
@@ -79,6 +77,7 @@ public class EmployeeService(
         ValidateEmployeeFields(
             request.FirstName,
             request.LastName,
+            request.MiddleName,
             request.Email,
             request.MaxHoursPerWeek,
             request.WorkDaysPattern,
@@ -132,6 +131,7 @@ public class EmployeeService(
     private static void ValidateEmployeeFields(
         string? firstName,
         string? lastName,
+        string? middleName,
         string? email,
         int maxHoursPerWeek,
         int workDaysPattern,
@@ -140,7 +140,15 @@ public class EmployeeService(
         if (string.IsNullOrWhiteSpace(firstName) || string.IsNullOrWhiteSpace(lastName))
             throw new DomainValidationException("Ім'я та прізвище працівника є обов'язковими.");
 
-        if (string.IsNullOrWhiteSpace(email) || !email.Contains('@'))
+        if (firstName.Trim().Length > FieldLengths.PersonName ||
+            lastName.Trim().Length > FieldLengths.PersonName ||
+            middleName?.Trim().Length > FieldLengths.PersonName)
+        {
+            throw new DomainValidationException(
+                $"Ім'я, прізвище та по батькові не можуть бути довшими за {FieldLengths.PersonName} символів.");
+        }
+
+        if (string.IsNullOrWhiteSpace(email) || email.Trim().IndexOf('@') < 1 || email.Trim().Length > FieldLengths.Email)
             throw new DomainValidationException("Вкажіть коректну адресу Email.");
 
         if (maxHoursPerWeek <= 0 || maxHoursPerWeek > 168)

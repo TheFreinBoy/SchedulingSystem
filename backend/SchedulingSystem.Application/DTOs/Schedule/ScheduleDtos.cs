@@ -8,7 +8,9 @@ public record ShiftAssignmentDto(
     int ShiftTypeId,
     string ShiftTypeName,
     string ShiftTypeShortCode,
-    string Status);
+    string Status,
+    TimeOnly StartTime,
+    TimeOnly EndTime);
 
 public record UpsertShiftAssignmentRequest(
     DateOnly Date,

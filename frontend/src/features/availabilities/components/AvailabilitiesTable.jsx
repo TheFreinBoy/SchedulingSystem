@@ -93,8 +93,13 @@ export default function AvailabilitiesTable({
                                                 fontWeight: 700,
                                             }}
                                         >
-                                            {item.reason}
+                                            {item.absenceTypeName}
                                         </Box>
+                                        {item.comment && (
+                                            <Box sx={{ mt: 0.6, color: '#989898', fontSize: '0.82rem' }}>
+                                                {item.comment}
+                                            </Box>
+                                        )}
                                     </TableCell>
                                 </TableRow>
                             );

@@ -91,7 +91,6 @@ public class ScheduleGeneratorService(
             endDate,
             targetShiftTypes,
             employeesByPosition,
-            shiftTypesMap,
             phaseOffsets,
             activeAssignments,
             mutableAssignments,
@@ -157,13 +156,7 @@ public class ScheduleGeneratorService(
                     int toCreate = stillMissing - existingCount;
                     for (int i = 0; i < toCreate; i++)
                     {
-                        newAssignments.Add(new ShiftAssignment
-                        {
-                            Date = date,
-                            EmployeeId = null,
-                            ShiftTypeId = shift.Id,
-                            Status = ShiftAssignmentStatuses.Unassigned
-                        });
+                        newAssignments.Add(new ShiftAssignment(date, shift, null, ShiftAssignmentStatuses.Unassigned));
                     }
                 }
             }
@@ -268,7 +261,6 @@ public class ScheduleGeneratorService(
         DateOnly endDate,
         IReadOnlyList<ShiftType> targetShiftTypes,
         IReadOnlyDictionary<int, List<Employee>> employeesByPosition,
-        IReadOnlyDictionary<int, ShiftType> shiftTypesMap,
         IReadOnlyDictionary<int, int> phaseOffsets,
         List<ShiftAssignment> activeAssignments,
         List<ShiftAssignment> mutableAssignments,
@@ -303,7 +295,7 @@ public class ScheduleGeneratorService(
                     var cohort = employeesByPosition.GetValueOrDefault(entry.Shift.PositionId) ?? [];
                     var candidates = cohort
                         .Where(emp => validationService
-                            .ValidateCandidateAssignment(emp, date, entry.Shift, activeAssignments, shiftTypesMap)
+                            .ValidateCandidateAssignment(emp, date, entry.Shift, activeAssignments)
                             .Count == 0)
                         .ToList();
 
@@ -348,21 +340,14 @@ public class ScheduleGeneratorService(
                             periodDays,
                             totalWeekendDays,
                             phaseOffsets,
-                            activeAssignments,
-                            shiftTypesMap)
+                            activeAssignments)
                     })
                     .OrderBy(x => x.Cost)
                     .ThenBy(x => x.Employee.Id)
                     .First()
                     .Employee;
 
-                var assignment = new ShiftAssignment
-                {
-                    Date = date,
-                    EmployeeId = bestEmployee.Id,
-                    ShiftTypeId = targetShift.Id,
-                    Status = ShiftAssignmentStatuses.Generated
-                };
+                var assignment = new ShiftAssignment(date, targetShift, bestEmployee.Id, ShiftAssignmentStatuses.Generated);
 
                 activeAssignments.Add(assignment);
                 mutableAssignments.Add(assignment);
@@ -415,18 +400,11 @@ public class ScheduleGeneratorService(
                     periodDays,
                     totalWeekendDays,
                     phaseOffsets,
-                    activeAssignments,
-                    shiftTypesMap);
+                    activeAssignments);
 
                 if (directCandidate != null)
                 {
-                    var directAssignment = new ShiftAssignment
-                    {
-                        Date = openDate,
-                        EmployeeId = directCandidate.Id,
-                        ShiftTypeId = openShift.Id,
-                        Status = ShiftAssignmentStatuses.Generated
-                    };
+                    var directAssignment = new ShiftAssignment(openDate, openShift, directCandidate.Id, ShiftAssignmentStatuses.Generated);
 
                     activeAssignments.Add(directAssignment);
                     mutableAssignments.Add(directAssignment);
@@ -454,18 +432,12 @@ public class ScheduleGeneratorService(
                     activeAssignments.Remove(donorAssignment);
 
                     bool canE1TakeOpen = validationService
-                        .ValidateCandidateAssignment(e1, openDate, openShift, activeAssignments, shiftTypesMap)
+                        .ValidateCandidateAssignment(e1, openDate, openShift, activeAssignments)
                         .Count == 0;
 
                     if (canE1TakeOpen)
                     {
-                        var tempOpen = new ShiftAssignment
-                        {
-                            Date = openDate,
-                            EmployeeId = e1.Id,
-                            ShiftTypeId = openShift.Id,
-                            Status = ShiftAssignmentStatuses.Generated
-                        };
+                        var tempOpen = new ShiftAssignment(openDate, openShift, e1.Id, ShiftAssignmentStatuses.Generated);
                         activeAssignments.Add(tempOpen);
 
                         var replacementE2 = SelectBestValidCandidate(
@@ -478,8 +450,7 @@ public class ScheduleGeneratorService(
                             periodDays,
                             totalWeekendDays,
                             phaseOffsets,
-                            activeAssignments,
-                            shiftTypesMap);
+                            activeAssignments);
 
                         if (replacementE2 != null)
                         {
@@ -529,18 +500,12 @@ public class ScheduleGeneratorService(
                         activeAssignments.Remove(donorAssignment);
 
                         bool canE1TakeOpen = validationService
-                            .ValidateCandidateAssignment(e1, openDate, openShift, activeAssignments, shiftTypesMap)
+                            .ValidateCandidateAssignment(e1, openDate, openShift, activeAssignments)
                             .Count == 0;
 
                         if (canE1TakeOpen)
                         {
-                            var tempOpen = new ShiftAssignment
-                            {
-                                Date = openDate,
-                                EmployeeId = e1.Id,
-                                ShiftTypeId = openShift.Id,
-                                Status = ShiftAssignmentStatuses.Generated
-                            };
+                            var tempOpen = new ShiftAssignment(openDate, openShift, e1.Id, ShiftAssignmentStatuses.Generated);
                             activeAssignments.Add(tempOpen);
 
                             var replacementE2 = SelectBestValidCandidate(
@@ -553,8 +518,7 @@ public class ScheduleGeneratorService(
                                 periodDays,
                                 totalWeekendDays,
                                 phaseOffsets,
-                                activeAssignments,
-                                shiftTypesMap);
+                                activeAssignments);
 
                             if (replacementE2 != null)
                             {
@@ -613,7 +577,6 @@ public class ScheduleGeneratorService(
             double currentObj = ComputeCohortObjective(
                 cohort,
                 activeAssignments,
-                shiftTypesMap,
                 startDate,
                 endDate,
                 weeksFactor);
@@ -643,7 +606,6 @@ public class ScheduleGeneratorService(
                         double candidateObj = ComputeCohortObjective(
                             cohort,
                             activeAssignments,
-                            shiftTypesMap,
                             startDate,
                             endDate,
                             weeksFactor);
@@ -658,7 +620,7 @@ public class ScheduleGeneratorService(
                         activeAssignments.Remove(assignment);
 
                         bool valid = validationService
-                            .ValidateCandidateAssignment(receiver, assignment.Date, shift, activeAssignments, shiftTypesMap)
+                            .ValidateCandidateAssignment(receiver, assignment.Date, shift, activeAssignments)
                             .Count == 0;
 
                         if (valid)
@@ -719,7 +681,6 @@ public class ScheduleGeneratorService(
                         double candidateObj = ComputeCohortObjective(
                             cohort,
                             activeAssignments,
-                            shiftTypesMap,
                             startDate,
                             endDate,
                             weeksFactor);
@@ -738,11 +699,11 @@ public class ScheduleGeneratorService(
                         activeAssignments.Remove(a2);
 
                         bool validForEmp1 = validationService
-                            .ValidateCandidateAssignment(emp1, a2.Date, s2, activeAssignments, shiftTypesMap)
+                            .ValidateCandidateAssignment(emp1, a2.Date, s2, activeAssignments)
                             .Count == 0;
 
                         bool validForEmp2 = validForEmp1 && validationService
-                            .ValidateCandidateAssignment(emp2, a1.Date, s1, activeAssignments, shiftTypesMap)
+                            .ValidateCandidateAssignment(emp2, a1.Date, s1, activeAssignments)
                             .Count == 0;
 
                         if (validForEmp1 && validForEmp2)
@@ -779,8 +740,7 @@ public class ScheduleGeneratorService(
         int periodDays,
         int totalWeekendDays,
         IReadOnlyDictionary<int, int> phaseOffsets,
-        IReadOnlyCollection<ShiftAssignment> activeAssignments,
-        IReadOnlyDictionary<int, ShiftType> shiftTypesMap)
+        IReadOnlyCollection<ShiftAssignment> activeAssignments)
     {
         Employee? best = null;
         double bestCost = double.MaxValue;
@@ -791,7 +751,7 @@ public class ScheduleGeneratorService(
                 continue;
 
             if (validationService
-                    .ValidateCandidateAssignment(emp, date, targetShift, activeAssignments, shiftTypesMap)
+                    .ValidateCandidateAssignment(emp, date, targetShift, activeAssignments)
                     .Count != 0)
             {
                 continue;
@@ -806,8 +766,7 @@ public class ScheduleGeneratorService(
                 periodDays,
                 totalWeekendDays,
                 phaseOffsets,
-                activeAssignments,
-                shiftTypesMap);
+                activeAssignments);
 
             if (cost < bestCost)
             {
@@ -828,8 +787,7 @@ public class ScheduleGeneratorService(
         int periodDays,
         int totalWeekendDays,
         IReadOnlyDictionary<int, int> phaseOffsets,
-        IReadOnlyCollection<ShiftAssignment> activeAssignments,
-        IReadOnlyDictionary<int, ShiftType> shiftTypesMap)
+        IReadOnlyCollection<ShiftAssignment> activeAssignments)
     {
         var (weekStart, weekEnd) = DateWeekHelper.GetWeekBounds(date);
         double maxWeeklyHours = emp.GetEffectiveMaxWeeklyHours();
@@ -855,10 +813,7 @@ public class ScheduleGeneratorService(
                 yesterdayAssignment = sa;
             }
 
-            if (!shiftTypesMap.TryGetValue(sa.ShiftTypeId, out var st))
-                continue;
-
-            double duration = st.GetDurationHours();
+            double duration = sa.GetDurationHours();
 
             if (sa.Date >= weekStart && sa.Date <= weekEnd)
             {
@@ -930,8 +885,7 @@ public class ScheduleGeneratorService(
 
         double backwardTransitionPenalty = 0.0;
         if (yesterdayAssignment != null &&
-            shiftTypesMap.TryGetValue(yesterdayAssignment.ShiftTypeId, out var prevShift) &&
-            targetShift.StartTime < prevShift.StartTime)
+            targetShift.StartTime < yesterdayAssignment.StartTime)
         {
             backwardTransitionPenalty = 0.6;
         }
@@ -954,7 +908,6 @@ public class ScheduleGeneratorService(
     private static double ComputeCohortObjective(
         IReadOnlyList<Employee> cohort,
         IReadOnlyCollection<ShiftAssignment> activeAssignments,
-        IReadOnlyDictionary<int, ShiftType> shiftTypesMap,
         DateOnly startDate,
         DateOnly endDate,
         double weeksFactor)
@@ -987,10 +940,7 @@ public class ScheduleGeneratorService(
                 if (sa.Date < startDate || sa.Date > endDate)
                     continue;
 
-                if (shiftTypesMap.TryGetValue(sa.ShiftTypeId, out var st))
-                {
-                    periodHours += st.GetDurationHours();
-                }
+                periodHours += sa.GetDurationHours();
 
                 if (sa.Date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
                 {
@@ -1021,9 +971,7 @@ public class ScheduleGeneratorService(
                 var prev = empShifts[k - 1];
                 var curr = empShifts[k];
                 if (curr.Date == prev.Date.AddDays(1) &&
-                    shiftTypesMap.TryGetValue(prev.ShiftTypeId, out var prevSt) &&
-                    shiftTypesMap.TryGetValue(curr.ShiftTypeId, out var currSt) &&
-                    currSt.StartTime < prevSt.StartTime)
+                    curr.StartTime < prev.StartTime)
                 {
                     empFrag += 0.5;
                 }
@@ -1056,7 +1004,7 @@ public class ScheduleGeneratorService(
     private static double GetShiftConstraintTightnessScore(ShiftType shift)
     {
         bool crossesMidnight = shift.EndTime < shift.StartTime;
-        double endMinutes = shift.EndTime.TotalMinutes + (crossesMidnight ? 24 * 60 : 0);
+        double endMinutes = shift.EndTime.ToTimeSpan().TotalMinutes + (crossesMidnight ? 24 * 60 : 0);
         return endMinutes + shift.GetEffectiveRequiredStaffCount() * 60.0;
     }
 

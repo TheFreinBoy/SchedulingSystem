@@ -8,6 +8,7 @@ export function useAvailabilities() {
     const [availabilities, setAvailabilities] = useState([]);
     const [employees, setEmployees] = useState([]);
     const [positions, setPositions] = useState([]);
+    const [absenceTypes, setAbsenceTypes] = useState([]);
     const [selectedEmployeeFilter, setSelectedEmployeeFilter] = useState('all');
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -28,15 +29,17 @@ export function useAvailabilities() {
 
         async function loadInitial() {
             try {
-                const [availData, empData, posData] = await Promise.all([
+                const [availData, empData, posData, typeData] = await Promise.all([
                     availabilitiesApi.getAll(),
                     employeesApi.getAll(),
                     positionsApi.getAll(),
+                    availabilitiesApi.getAbsenceTypes(),
                 ]);
                 if (!cancelled) {
                     setAvailabilities(Array.isArray(availData) ? availData : []);
                     setEmployees(Array.isArray(empData) ? empData : []);
                     setPositions(Array.isArray(posData) ? posData : []);
+                    setAbsenceTypes(Array.isArray(typeData) ? typeData : []);
                 }
             } catch (error) {
                 console.error('Помилка завантаження доступності:', error);
@@ -75,7 +78,8 @@ export function useAvailabilities() {
                 employeeId: Number(formData.employeeId),
                 startDate: formData.startDate,
                 endDate: formData.endDate,
-                reason: formData.reason.trim(),
+                absenceTypeId: Number(formData.absenceTypeId),
+                comment: formData.comment.trim() || null,
             };
 
             const result = editingId
@@ -104,6 +108,7 @@ export function useAvailabilities() {
         availabilities,
         filteredAvailabilities,
         employees,
+        absenceTypes,
         positionColorMap,
         employeePositionIdMap,
         selectedEmployeeFilter,

@@ -2,6 +2,7 @@ using SchedulingSystem.Application.DTOs.Availabilities;
 using SchedulingSystem.Application.DTOs.Common;
 using SchedulingSystem.Application.Interfaces.Persistence;
 using SchedulingSystem.Application.Interfaces.Services;
+using SchedulingSystem.Domain.Constants;
 using SchedulingSystem.Domain.Entities;
 using SchedulingSystem.Domain.Exceptions;
 
@@ -9,6 +10,7 @@ namespace SchedulingSystem.Application.Services;
 
 public class AvailabilityService(
     IEmployeeAvailabilityRepository availabilityRepository,
+    IAbsenceTypeRepository absenceTypeRepository,
     IEmployeeRepository employeeRepository,
     IShiftAssignmentRepository shiftAssignmentRepository,
     IUnitOfWork unitOfWork) : IAvailabilityService
@@ -28,15 +30,23 @@ public class AvailabilityService(
                 a.StartDate,
                 a.EndDate,
                 a.GetDaysCount(),
-                a.Reason))
+                a.AbsenceTypeId,
+                a.AbsenceType?.Name ?? string.Empty,
+                a.Comment))
             .ToList();
+    }
+
+    public async Task<IReadOnlyList<AbsenceTypeDto>> GetAbsenceTypesAsync(CancellationToken cancellationToken = default)
+    {
+        var types = await absenceTypeRepository.GetAllAsync(cancellationToken);
+        return types.Select(t => new AbsenceTypeDto(t.Id, t.Name)).ToList();
     }
 
     public async Task<ActionMessageResponse> CreateAsync(
         UpsertAvailabilityRequest request,
         CancellationToken cancellationToken = default)
     {
-        var reason = ValidateAvailabilityRequest(request);
+        var comment = await ValidateAvailabilityRequestAsync(request, cancellationToken);
 
         if (!await employeeRepository.ExistsAsync(request.EmployeeId, cancellationToken))
             throw new NotFoundException("Працівника не знайдено.");
@@ -56,7 +66,8 @@ public class AvailabilityService(
             EmployeeId = request.EmployeeId,
             StartDate = request.StartDate,
             EndDate = request.EndDate,
-            Reason = reason
+            AbsenceTypeId = request.AbsenceTypeId,
+            Comment = comment
         };
 
         availabilityRepository.Add(availability);
@@ -79,7 +90,7 @@ public class AvailabilityService(
         UpsertAvailabilityRequest request,
         CancellationToken cancellationToken = default)
     {
-        var reason = ValidateAvailabilityRequest(request);
+        var comment = await ValidateAvailabilityRequestAsync(request, cancellationToken);
 
         var availability = await availabilityRepository.GetByIdAsync(id, cancellationToken)
             ?? throw new NotFoundException("Запис не знайдено.");
@@ -100,7 +111,8 @@ public class AvailabilityService(
         availability.EmployeeId = request.EmployeeId;
         availability.StartDate = request.StartDate;
         availability.EndDate = request.EndDate;
-        availability.Reason = reason;
+        availability.AbsenceTypeId = request.AbsenceTypeId;
+        availability.Comment = comment;
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -129,16 +141,21 @@ public class AvailabilityService(
         return new ActionMessageResponse(Message: "Запис видалено.");
     }
 
-    private static string ValidateAvailabilityRequest(UpsertAvailabilityRequest request)
+    private async Task<string?> ValidateAvailabilityRequestAsync(
+        UpsertAvailabilityRequest request,
+        CancellationToken cancellationToken)
     {
         if (request.EndDate < request.StartDate)
             throw new DomainValidationException("Кінцева дата не може бути ранішою за початкову.");
 
-        var reason = request.Reason?.Trim();
-        if (string.IsNullOrWhiteSpace(reason))
-            throw new DomainValidationException("Вкажіть причину відсутності.");
+        if (!await absenceTypeRepository.ExistsAsync(request.AbsenceTypeId, cancellationToken))
+            throw new DomainValidationException("Оберіть причину відсутності з довідника.");
 
-        return reason;
+        var comment = request.Comment?.Trim();
+        if (comment?.Length > FieldLengths.AbsenceComment)
+            throw new DomainValidationException($"Коментар не може бути довшим за {FieldLengths.AbsenceComment} символів.");
+
+        return string.IsNullOrEmpty(comment) ? null : comment;
     }
 
     private async Task<string?> BuildConflictWarningAsync(

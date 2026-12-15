@@ -15,7 +15,6 @@ public class EmployeeRepository(ApplicationDbContext context) : IEmployeeReposit
             .AsNoTracking()
             .Include(e => e.Position)
             .Include(e => e.ShiftAssignments.Where(sa => sa.Date >= weekStart && sa.Date <= weekEnd))
-                .ThenInclude(sa => sa.ShiftType)
             .OrderByDescending(e => e.IsActive)
             .ThenBy(e => e.LastName)
             .ToListAsync(cancellationToken);
@@ -28,6 +27,7 @@ public class EmployeeRepository(ApplicationDbContext context) : IEmployeeReposit
             .AsNoTracking()
             .Where(e => e.IsActive)
             .Include(e => e.Availabilities)
+                .ThenInclude(a => a.AbsenceType)
             .ToListAsync(cancellationToken);
     }
 
@@ -37,6 +37,7 @@ public class EmployeeRepository(ApplicationDbContext context) : IEmployeeReposit
         return await context.Employees
             .AsNoTracking()
             .Include(e => e.Availabilities)
+                .ThenInclude(a => a.AbsenceType)
             .ToListAsync(cancellationToken);
     }
 
@@ -47,6 +48,7 @@ public class EmployeeRepository(ApplicationDbContext context) : IEmployeeReposit
         context.Employees
             .AsNoTracking()
             .Include(e => e.Availabilities)
+                .ThenInclude(a => a.AbsenceType)
             .FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
 
     public Task<bool> ExistsAsync(int id, CancellationToken cancellationToken = default) =>

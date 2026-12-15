@@ -10,15 +10,16 @@ public interface IScheduleValidationService
         DateOnly date,
         ShiftType targetShift,
         IReadOnlyCollection<ShiftAssignment> knownAssignments,
-        IReadOnlyDictionary<int, ShiftType> shiftTypesMap,
         int? excludeAssignmentId = null,
-        bool checkForwardPatternGap = true);
+        bool checkForwardPatternGap = true,
+        (TimeOnly Start, TimeOnly End)? fixedTime = null);
 
     Task<List<RuleViolation>> ValidateSingleAssignmentAsync(
         int employeeId,
         DateOnly date,
-        int shiftTypeId,
+        ShiftType targetShift,
         int? excludeAssignmentId = null,
+        (TimeOnly Start, TimeOnly End)? fixedTime = null,
         CancellationToken cancellationToken = default);
 
     Task<ScheduleAuditReportDto> AuditScheduleAsync(

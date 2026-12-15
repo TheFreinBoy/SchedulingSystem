@@ -14,6 +14,7 @@ public class EmployeeAvailabilityRepository(ApplicationDbContext context) : IEmp
             .AsNoTracking()
             .Include(a => a.Employee)
                 .ThenInclude(e => e!.Position)
+            .Include(a => a.AbsenceType)
             .AsQueryable();
 
         if (employeeId.HasValue)

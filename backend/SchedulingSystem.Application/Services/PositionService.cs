@@ -2,6 +2,7 @@ using SchedulingSystem.Application.DTOs.Common;
 using SchedulingSystem.Application.DTOs.Positions;
 using SchedulingSystem.Application.Interfaces.Persistence;
 using SchedulingSystem.Application.Interfaces.Services;
+using SchedulingSystem.Domain.Constants;
 using SchedulingSystem.Domain.Entities;
 using SchedulingSystem.Domain.Exceptions;
 
@@ -18,9 +19,7 @@ public class PositionService(
         UpsertPositionRequest request,
         CancellationToken cancellationToken = default)
     {
-        var name = request.Name?.Trim();
-        if (string.IsNullOrWhiteSpace(name))
-            throw new DomainValidationException("Назва посади не може бути порожньою.");
+        var name = ValidateName(request.Name);
 
         if (await positionRepository.ExistsByNameAsync(name, excludeId: null, cancellationToken))
             throw new ConflictException("Посада з такою назвою вже існує.");
@@ -40,9 +39,7 @@ public class PositionService(
         var position = await positionRepository.GetByIdAsync(id, cancellationToken)
             ?? throw new NotFoundException("Посаду не знайдено.");
 
-        var name = request.Name?.Trim();
-        if (string.IsNullOrWhiteSpace(name))
-            throw new DomainValidationException("Назва посади не може бути порожньою.");
+        var name = ValidateName(request.Name);
 
         if (await positionRepository.ExistsByNameAsync(name, excludeId: id, cancellationToken))
             throw new ConflictException("Інша посада з такою назвою вже існує.");
@@ -71,5 +68,17 @@ public class PositionService(
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return new ActionMessageResponse(Message: "Посаду видалено.");
+    }
+
+    private static string ValidateName(string? value)
+    {
+        var name = value?.Trim();
+        if (string.IsNullOrEmpty(name))
+            throw new DomainValidationException("Назва посади не може бути порожньою.");
+
+        if (name.Length > FieldLengths.PositionName)
+            throw new DomainValidationException($"Назва посади не може бути довшою за {FieldLengths.PositionName} символів.");
+
+        return name;
     }
 }

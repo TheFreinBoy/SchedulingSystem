@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using SchedulingSystem.Domain.Constants;
 using SchedulingSystem.Domain.Entities;
 
 namespace SchedulingSystem.Infrastructure.Persistence.Configurations;
@@ -8,11 +9,24 @@ public class ShiftAssignmentConfiguration : IEntityTypeConfiguration<ShiftAssign
 {
     public void Configure(EntityTypeBuilder<ShiftAssignment> builder)
     {
-        builder.ToTable("ShiftAssignments");
+        builder.ToTable("ShiftAssignments", t =>
+        {
+            t.HasCheckConstraint("ck_shift_assignments_time", "start_time <> end_time");
+            t.HasCheckConstraint(
+                "ck_shift_assignments_status",
+                $"status IN ('{ShiftAssignmentStatuses.Unassigned}', '{ShiftAssignmentStatuses.Generated}', '{ShiftAssignmentStatuses.Manual}')");
+            t.HasCheckConstraint(
+                "ck_shift_assignments_status_employee",
+                $"(status = '{ShiftAssignmentStatuses.Unassigned}') = (employee_id IS NULL)");
+        });
+
+        builder.Property(sa => sa.Status).HasMaxLength(FieldLengths.AssignmentStatus);
 
         builder.HasIndex(sa => new { sa.EmployeeId, sa.Date })
             .IsUnique()
-            .HasFilter("\"EmployeeId\" IS NOT NULL");
+            .HasFilter("employee_id IS NOT NULL");
+
+        builder.HasIndex(sa => new { sa.Date, sa.ShiftTypeId });
 
         builder.HasOne(sa => sa.Employee)
             .WithMany(e => e.ShiftAssignments)
