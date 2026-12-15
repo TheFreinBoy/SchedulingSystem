@@ -16,7 +16,8 @@ const EMPTY_FORM = {
     shortCode: '',
     startTime: '08:00',
     endTime: '16:00',
-    requiredStaffCount: 1,
+    weekdayStaffCounts: Array(7).fill(1),
+    staffingExceptions: [],
     positionId: '',
 };
 
@@ -58,7 +59,8 @@ export default function ShiftTypesPage() {
             shortCode: st.shortCode || st.name.charAt(0).toUpperCase(),
             startTime: formatTimeDisplay(st.startTime, '08:00'),
             endTime: formatTimeDisplay(st.endTime, '16:00'),
-            requiredStaffCount: st.requiredStaffCount,
+            weekdayStaffCounts: st.weekdayStaffCounts,
+            staffingExceptions: st.staffingExceptions.map((item) => ({ ...item, comment: item.comment ?? '' })),
             positionId: st.positionId || (positions[0]?.id ?? ''),
         });
         setErrorMsg('');
@@ -68,6 +70,10 @@ export default function ShiftTypesPage() {
     const handleSave = async () => {
         if (!formData.name.trim() || !formData.shortCode.trim() || !formData.positionId) {
             setErrorMsg('Заповніть назву, код зміни та посаду.');
+            return;
+        }
+        if (formData.staffingExceptions.some((item) => !item.date)) {
+            setErrorMsg('Вкажіть дату для кожного винятку.');
             return;
         }
 

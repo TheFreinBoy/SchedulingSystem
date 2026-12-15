@@ -9,9 +9,9 @@ export const scheduleApi = {
     assign: (payload) => httpClient.post('/ShiftAssignments/Assign', payload),
     update: (id, payload) => httpClient.put(`/ShiftAssignments/${id}`, payload),
     remove: (id) => httpClient.delete(`/ShiftAssignments/${id}`),
-    clearRange: ({ startDate, endDate, positionId }) =>
+    clearRange: ({ startDate, endDate, positionId, includeManual }) =>
         httpClient.delete('/ShiftAssignments/Range', {
-            params: { startDate, endDate, positionId },
+            params: { startDate, endDate, positionId, includeManual },
         }),
     generate: (payload) => httpClient.post('/ShiftAssignments/Generate', payload),
 };

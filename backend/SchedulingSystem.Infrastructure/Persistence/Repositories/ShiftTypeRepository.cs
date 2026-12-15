@@ -11,6 +11,8 @@ public class ShiftTypeRepository(ApplicationDbContext context) : IShiftTypeRepos
         return await context.ShiftTypes
             .AsNoTracking()
             .Include(st => st.Position)
+            .Include(st => st.StaffingNorms)
+            .Include(st => st.StaffingExceptions)
             .OrderBy(st => st.PositionId)
             .ThenBy(st => st.StartTime)
             .ToListAsync(cancellationToken);
@@ -20,11 +22,16 @@ public class ShiftTypeRepository(ApplicationDbContext context) : IShiftTypeRepos
     {
         return await context.ShiftTypes
             .AsNoTracking()
+            .Include(st => st.StaffingNorms)
+            .Include(st => st.StaffingExceptions)
             .ToListAsync(cancellationToken);
     }
 
     public Task<ShiftType?> GetByIdAsync(int id, CancellationToken cancellationToken = default) =>
-        context.ShiftTypes.FirstOrDefaultAsync(st => st.Id == id, cancellationToken);
+        context.ShiftTypes
+            .Include(st => st.StaffingNorms)
+            .Include(st => st.StaffingExceptions)
+            .FirstOrDefaultAsync(st => st.Id == id, cancellationToken);
 
     public Task<bool> ExistsByShortCodeAsync(
         int positionId,

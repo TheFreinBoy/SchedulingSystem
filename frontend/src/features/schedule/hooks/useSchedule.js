@@ -127,13 +127,14 @@ export function useSchedule(isAdmin) {
         return positions.find((p) => p.id === Number(selectedPositionId)) || null;
     }, [positions, selectedPositionId]);
 
-    const generateSchedule = async (startDate, endDate) => {
+    const generateSchedule = async (startDate, endDate, rebuild = false) => {
         setGenerating(true);
         try {
             const res = await scheduleApi.generate({
                 startDate,
                 endDate,
                 positionId: selectedPosition ? selectedPosition.id : null,
+                rebuild,
             });
             await refreshAllData();
             return res;
@@ -155,13 +156,14 @@ export function useSchedule(isAdmin) {
         }
     };
 
-    const clearScheduleRange = async (startDate, endDate) => {
+    const clearScheduleRange = async (startDate, endDate, includeManual) => {
         setClearingRange(true);
         try {
             const res = await scheduleApi.clearRange({
                 startDate,
                 endDate,
                 positionId: selectedPosition ? selectedPosition.id : undefined,
+                includeManual,
             });
             await refreshAllData();
             return res;

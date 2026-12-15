@@ -244,14 +244,16 @@ public class ScheduleValidationService(
         var conflicts = new List<ScheduleConflictDto>();
 
         int daysCount = endDate.DayNumber - startDate.DayNumber + 1;
-        int totalRequiredSlots = targetShiftTypes.Sum(st => st.GetEffectiveRequiredStaffCount()) * daysCount;
+        int totalRequiredSlots = 0;
         int filledSlots = 0;
 
         for (var date = startDate; date <= endDate; date = date.AddDays(1))
         {
             foreach (var shift in targetShiftTypes)
             {
-                int required = shift.GetEffectiveRequiredStaffCount();
+                int required = shift.GetRequiredStaffCount(date);
+                totalRequiredSlots += required;
+
                 int assigned = periodAssignments.Count(
                     sa => sa.Date == date && sa.ShiftTypeId == shift.Id && sa.EmployeeId.HasValue);
 

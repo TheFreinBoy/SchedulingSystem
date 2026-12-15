@@ -28,6 +28,7 @@ export default function ScheduleCalendar({
             }}
         >
             <FullCalendar
+                firstDay={1}
                 plugins={[dayGridPlugin, interactionPlugin]}
                 initialView="dayGridMonth"
                 headerToolbar={{

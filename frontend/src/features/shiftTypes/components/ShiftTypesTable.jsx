@@ -11,6 +11,7 @@ import {
 import { POSITION_PALETTE, tableHeadCellSx, clickableTableRowSx } from '../../../theme/uiStyles';
 import { calculateShiftDurationHours } from '../../../utils/dateUtils';
 import { formatTimeDisplay } from '../../../utils/formatters';
+import { formatWeekdayStaffCounts } from '../../../utils/staffing';
 import PositionBadge from '../../../components/ui/PositionBadge';
 
 export default function ShiftTypesTable({ shiftTypes, positionColorMap, onSelect }) {
@@ -93,7 +94,12 @@ export default function ShiftTypesTable({ shiftTypes, positionColorMap, onSelect
                                         </Box>
                                     </TableCell>
                                     <TableCell align="center" sx={{ fontWeight: 600, color: '#989898' }}>
-                                        {st.requiredStaffCount} ос.
+                                        {formatWeekdayStaffCounts(st.weekdayStaffCounts)}
+                                        {st.staffingExceptions.length > 0 && (
+                                            <Box sx={{ mt: 0.4, fontSize: '0.8rem', fontWeight: 500 }}>
+                                                Винятків: {st.staffingExceptions.length}
+                                            </Box>
+                                        )}
                                     </TableCell>
                                 </TableRow>
                             );

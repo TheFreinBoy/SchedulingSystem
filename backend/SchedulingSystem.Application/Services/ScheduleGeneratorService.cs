@@ -1,3 +1,4 @@
+using SchedulingSystem.Application.DTOs.Schedule;
 using SchedulingSystem.Application.Interfaces.Persistence;
 using SchedulingSystem.Application.Interfaces.Services;
 using SchedulingSystem.Domain.Common;
@@ -8,6 +9,7 @@ namespace SchedulingSystem.Application.Services;
 
 /// <summary>
 /// Двофазний оптимізаційний генератор графіків роботи:
+/// Фаза 0 (лише перебудова) — звільнення згенерованих змін, які стали порушувати правила чи норму.
 /// Фаза 1 — Конструктивний розподіл на основі евристики MRV (Minimum Remaining Values),
 ///          фазового зсуву циклів змінності та багатокритеріальної штрафної функції.
 /// Фаза 2 — Локальний пошук:
@@ -21,6 +23,14 @@ public class ScheduleGeneratorService(
     IScheduleValidationService validationService,
     IUnitOfWork unitOfWork) : IScheduleGeneratorService
 {
+    /// <summary>Порушення, за яких працівник не може вийти на зміну за жодного розкладу.</summary>
+    private static readonly HashSet<string> UnworkableRuleCodes =
+    [
+        ScheduleRuleCodes.Inactive,
+        ScheduleRuleCodes.PositionMismatch,
+        ScheduleRuleCodes.Unavailable
+    ];
+
     private const double WeightPeriodLoad = 4.0;
     private const double WeightWeekLoad = 3.5;
     private const double WeightPhaseAlignment = 1.8;
@@ -33,14 +43,15 @@ public class ScheduleGeneratorService(
     private const int MaxBalancingPasses = 25;
     private const double ObjectiveImprovementEpsilon = 1e-5;
 
-    public async Task<int> GenerateScheduleAsync(
+    public async Task<ScheduleGenerationResult> GenerateScheduleAsync(
         DateOnly startDate,
         DateOnly endDate,
         int? positionId = null,
+        bool rebuild = false,
         CancellationToken cancellationToken = default)
     {
         if (startDate > endDate)
-            return 0;
+            return ScheduleGenerationResult.Empty;
 
         var allShiftTypes = await shiftTypeRepository.GetAllAsync(cancellationToken);
         var shiftTypesMap = allShiftTypes.ToDictionary(st => st.Id);
@@ -50,12 +61,14 @@ public class ScheduleGeneratorService(
             : allShiftTypes.ToList();
 
         if (targetShiftTypes.Count == 0)
-            return 0;
+            return ScheduleGenerationResult.Empty;
 
         var targetPositionIds = targetShiftTypes.Select(st => st.PositionId).ToHashSet();
 
-        var activeEmployees = (await employeeRepository.GetActiveWithAvailabilitiesAsync(cancellationToken))
-            .Where(e => targetPositionIds.Contains(e.PositionId))
+        var allEmployees = await employeeRepository.GetAllWithAvailabilitiesAsync(cancellationToken);
+
+        var activeEmployees = allEmployees
+            .Where(e => e.IsActive && targetPositionIds.Contains(e.PositionId))
             .OrderBy(e => e.Id)
             .ToList();
 
@@ -80,6 +93,17 @@ public class ScheduleGeneratorService(
             .GroupBy(sa => (sa.Date, sa.ShiftTypeId))
             .ToDictionary(g => g.Key, g => g.ToList());
 
+        // Фаза 0 (лише перебудова): звільнення згенерованих змін, які порушують правила або перевищують норму.
+        // Решта згенерованих змін лишається на місці, але може бути донором у фазі 2A. Ручні зміни не змінюються.
+        var released = new List<ShiftAssignment>();
+        var relocatable = new Dictionary<ShiftAssignment, ShiftAssignment>();
+
+        if (rebuild)
+        {
+            released = ReleaseProblemAssignments(startDate, endDate, targetShiftTypes, allEmployees, activeAssignments);
+            relocatable = ReplaceGeneratedWithCopies(startDate, endDate, targetShiftTypes, activeAssignments);
+        }
+
         var phaseOffsets = ComputeCohortPhaseOffsets(employeesByPosition, activeAssignments, startDate);
 
         var mutableAssignments = new List<ShiftAssignment>();
@@ -97,7 +121,7 @@ public class ScheduleGeneratorService(
             unfilledSlots);
 
         // Фаза 2A: Усунення вакантних слотів через ланцюжки перестановок (Augmenting Relocation)
-        if (unfilledSlots.Count > 0 && mutableAssignments.Count > 0)
+        if (unfilledSlots.Count > 0 && mutableAssignments.Count + relocatable.Count > 0)
         {
             RunAugmentingRepairPhase(
                 startDate,
@@ -108,6 +132,7 @@ public class ScheduleGeneratorService(
                 phaseOffsets,
                 activeAssignments,
                 mutableAssignments,
+                relocatable.Keys,
                 unfilledSlots);
         }
 
@@ -125,17 +150,32 @@ public class ScheduleGeneratorService(
 
         // Синхронізація вакантних слотів (Unassigned) та збереження результатів у БД
         var newAssignments = new List<ShiftAssignment>(mutableAssignments);
-        var assignmentsToRemove = new List<ShiftAssignment>();
+        var assignmentsToRemove = new List<ShiftAssignment>(released);
+        int vacantCount = 0;
+        int relocatedCount = 0;
+
+        // Переставлена зміна записується як видалення й додавання: так унікальний індекс
+        // (працівник, дата) не порушується посеред збереження.
+        foreach (var (copy, original) in relocatable)
+        {
+            if (copy.EmployeeId == original.EmployeeId)
+                continue;
+
+            assignmentsToRemove.Add(original);
+            newAssignments.Add(copy);
+            relocatedCount++;
+        }
 
         for (var date = startDate; date <= endDate; date = date.AddDays(1))
         {
             foreach (var shift in targetShiftTypes)
             {
-                int required = shift.GetEffectiveRequiredStaffCount();
+                int required = shift.GetRequiredStaffCount(date);
                 int assignedCount = activeAssignments.Count(
                     sa => sa.Date == date && sa.ShiftTypeId == shift.Id && sa.EmployeeId.HasValue);
 
                 int stillMissing = Math.Max(0, required - assignedCount);
+                vacantCount += stillMissing;
 
                 existingUnassignedBySlot.TryGetValue((date, shift.Id), out var existingUnassigned);
                 int existingCount = existingUnassigned?.Count ?? 0;
@@ -177,8 +217,160 @@ public class ScheduleGeneratorService(
             await unitOfWork.SaveChangesAsync(cancellationToken);
         }
 
-        return mutableAssignments.Count;
+        int manualConflicts = rebuild
+            ? CountManualConflicts(startDate, endDate, targetShiftTypes, allEmployees, activeAssignments)
+            : 0;
+
+        return new ScheduleGenerationResult(
+            mutableAssignments.Count,
+            released.Count,
+            relocatedCount,
+            vacantCount,
+            manualConflicts);
     }
+
+    private List<ShiftAssignment> ReleaseProblemAssignments(
+        DateOnly startDate,
+        DateOnly endDate,
+        IReadOnlyList<ShiftType> targetShiftTypes,
+        IReadOnlyList<Employee> allEmployees,
+        List<ShiftAssignment> activeAssignments)
+    {
+        var employees = allEmployees.ToDictionary(e => e.Id);
+        var shiftTypes = targetShiftTypes.ToDictionary(st => st.Id);
+        var released = new List<ShiftAssignment>();
+
+        var candidates = activeAssignments
+            .Where(sa => sa.Status == ShiftAssignmentStatuses.Generated &&
+                         sa.Date >= startDate &&
+                         sa.Date <= endDate &&
+                         shiftTypes.ContainsKey(sa.ShiftTypeId))
+            .OrderBy(sa => sa.Date)
+            .ThenBy(sa => sa.Id)
+            .ToList();
+
+        void Release(ShiftAssignment assignment)
+        {
+            activeAssignments.Remove(assignment);
+            candidates.Remove(assignment);
+            released.Add(assignment);
+        }
+
+        // 1. Працівник узагалі не може вийти: архів, інша посада, відсутність.
+        foreach (var assignment in candidates.ToList())
+        {
+            if (GetViolations(assignment, employees, shiftTypes, activeAssignments)
+                .Any(v => UnworkableRuleCodes.Contains(v.Code)))
+            {
+                Release(assignment);
+            }
+        }
+
+        // 2. Решта порушень. Звільнення однієї зміни часто виправляє сусідні, тому перевірка щоразу нова.
+        bool anyReleased;
+        do
+        {
+            anyReleased = false;
+            foreach (var assignment in candidates.ToList())
+            {
+                if (GetViolations(assignment, employees, shiftTypes, activeAssignments).Count > 0)
+                {
+                    Release(assignment);
+                    anyReleased = true;
+                }
+            }
+        } while (anyReleased);
+
+        // 3. Надлишок після зменшення норми: спочатку звільняються найбільш завантажені.
+        foreach (var slot in candidates.GroupBy(sa => (sa.Date, sa.ShiftTypeId)).ToList())
+        {
+            int assigned = activeAssignments.Count(
+                sa => sa.Date == slot.Key.Date && sa.ShiftTypeId == slot.Key.ShiftTypeId);
+            int excess = assigned - shiftTypes[slot.Key.ShiftTypeId].GetRequiredStaffCount(slot.Key.Date);
+
+            if (excess <= 0)
+                continue;
+
+            var mostLoaded = slot
+                .OrderByDescending(sa => activeAssignments
+                    .Where(other => other.EmployeeId == sa.EmployeeId &&
+                                    other.Date >= startDate &&
+                                    other.Date <= endDate)
+                    .Sum(other => other.GetDurationHours()))
+                .ThenBy(sa => sa.Id)
+                .Take(excess)
+                .ToList();
+
+            mostLoaded.ForEach(Release);
+        }
+
+        return released;
+    }
+
+    private static Dictionary<ShiftAssignment, ShiftAssignment> ReplaceGeneratedWithCopies(
+        DateOnly startDate,
+        DateOnly endDate,
+        IReadOnlyList<ShiftType> targetShiftTypes,
+        List<ShiftAssignment> activeAssignments)
+    {
+        var shiftTypes = targetShiftTypes.ToDictionary(st => st.Id);
+        var originals = new Dictionary<ShiftAssignment, ShiftAssignment>();
+
+        for (int i = 0; i < activeAssignments.Count; i++)
+        {
+            var original = activeAssignments[i];
+            if (original.Status != ShiftAssignmentStatuses.Generated ||
+                original.Date < startDate ||
+                original.Date > endDate ||
+                !shiftTypes.TryGetValue(original.ShiftTypeId, out var shiftType))
+            {
+                continue;
+            }
+
+            var copy = new ShiftAssignment(original.Date, shiftType, original.EmployeeId, original.Status)
+            {
+                StartTime = original.StartTime,
+                EndTime = original.EndTime
+            };
+
+            activeAssignments[i] = copy;
+            originals[copy] = original;
+        }
+
+        return originals;
+    }
+
+    private int CountManualConflicts(
+        DateOnly startDate,
+        DateOnly endDate,
+        IReadOnlyList<ShiftType> targetShiftTypes,
+        IReadOnlyList<Employee> allEmployees,
+        List<ShiftAssignment> activeAssignments)
+    {
+        var employees = allEmployees.ToDictionary(e => e.Id);
+        var shiftTypes = targetShiftTypes.ToDictionary(st => st.Id);
+
+        return activeAssignments.Count(
+            sa => sa.Status == ShiftAssignmentStatuses.Manual &&
+                  sa.Date >= startDate &&
+                  sa.Date <= endDate &&
+                  shiftTypes.ContainsKey(sa.ShiftTypeId) &&
+                  GetViolations(sa, employees, shiftTypes, activeAssignments).Count > 0);
+    }
+
+    private List<RuleViolation> GetViolations(
+        ShiftAssignment assignment,
+        IReadOnlyDictionary<int, Employee> employees,
+        IReadOnlyDictionary<int, ShiftType> shiftTypes,
+        IReadOnlyCollection<ShiftAssignment> activeAssignments) =>
+        validationService.ValidateCandidateAssignment(
+            employees[assignment.EmployeeId!.Value],
+            assignment.Date,
+            shiftTypes[assignment.ShiftTypeId],
+            activeAssignments,
+            excludeAssignmentId: assignment.Id,
+            checkForwardPatternGap: false,
+            fixedTime: (assignment.StartTime, assignment.EndTime));
 
     private static Dictionary<int, int> ComputeCohortPhaseOffsets(
         IReadOnlyDictionary<int, List<Employee>> employeesByPosition,
@@ -275,7 +467,7 @@ public class ScheduleGeneratorService(
 
             foreach (var shift in targetShiftTypes)
             {
-                int required = shift.GetEffectiveRequiredStaffCount();
+                int required = shift.GetRequiredStaffCount(date);
                 int alreadyAssigned = activeAssignments.Count(
                     sa => sa.Date == date && sa.ShiftTypeId == shift.Id && sa.EmployeeId.HasValue);
 
@@ -320,7 +512,7 @@ public class ScheduleGeneratorService(
                 var nextShiftEntry = remainingByShift.Values
                     .OrderBy(entry => feasibleMap[entry.Shift.Id].Count - entry.Needed)
                     .ThenBy(entry => feasibleMap[entry.Shift.Id].Count)
-                    .ThenByDescending(entry => GetShiftConstraintTightnessScore(entry.Shift))
+                    .ThenByDescending(entry => GetShiftConstraintTightnessScore(entry.Shift, date))
                     .ThenBy(entry => entry.Shift.Id)
                     .First();
 
@@ -373,6 +565,7 @@ public class ScheduleGeneratorService(
         IReadOnlyDictionary<int, int> phaseOffsets,
         List<ShiftAssignment> activeAssignments,
         List<ShiftAssignment> mutableAssignments,
+        IReadOnlyCollection<ShiftAssignment> relocatableAssignments,
         List<(DateOnly Date, ShiftType Shift)> unfilledSlots)
     {
         int periodDays = Math.Max(1, endDate.DayNumber - startDate.DayNumber + 1);
@@ -415,6 +608,7 @@ public class ScheduleGeneratorService(
 
                 // 2. Перестановка в межах того самого дня (Same-Day Augmenting Path)
                 var sameDayMutable = mutableAssignments
+                    .Concat(relocatableAssignments)
                     .Where(sa => sa.Date == openDate &&
                                  sa.ShiftTypeId != openShift.Id &&
                                  sa.EmployeeId.HasValue &&
@@ -455,6 +649,7 @@ public class ScheduleGeneratorService(
                         if (replacementE2 != null)
                         {
                             donorAssignment.EmployeeId = replacementE2.Id;
+                            donorAssignment.ApplyShiftType(donorShift);
                             activeAssignments.Add(donorAssignment);
                             mutableAssignments.Add(tempOpen);
                             unfilledSlots.Remove(slot);
@@ -486,6 +681,7 @@ public class ScheduleGeneratorService(
                 foreach (var e1 in potentialRelocators)
                 {
                     var nearbyMutableOfE1 = mutableAssignments
+                        .Concat(relocatableAssignments)
                         .Where(sa => sa.EmployeeId == e1.Id &&
                                      Math.Abs(sa.Date.DayNumber - openDate.DayNumber) <= RepairSearchRadiusDays)
                         .OrderBy(sa => Math.Abs(sa.Date.DayNumber - openDate.DayNumber))
@@ -523,6 +719,7 @@ public class ScheduleGeneratorService(
                             if (replacementE2 != null)
                             {
                                 donorAssignment.EmployeeId = replacementE2.Id;
+                                donorAssignment.ApplyShiftType(donorShift);
                                 activeAssignments.Add(donorAssignment);
                                 mutableAssignments.Add(tempOpen);
                                 unfilledSlots.Remove(slot);
@@ -1001,11 +1198,11 @@ public class ScheduleGeneratorService(
         return objective;
     }
 
-    private static double GetShiftConstraintTightnessScore(ShiftType shift)
+    private static double GetShiftConstraintTightnessScore(ShiftType shift, DateOnly date)
     {
         bool crossesMidnight = shift.EndTime < shift.StartTime;
         double endMinutes = shift.EndTime.ToTimeSpan().TotalMinutes + (crossesMidnight ? 24 * 60 : 0);
-        return endMinutes + shift.GetEffectiveRequiredStaffCount() * 60.0;
+        return endMinutes + shift.GetRequiredStaffCount(date) * 60.0;
     }
 
     private static int CountWeekendDays(DateOnly startDate, DateOnly endDate)

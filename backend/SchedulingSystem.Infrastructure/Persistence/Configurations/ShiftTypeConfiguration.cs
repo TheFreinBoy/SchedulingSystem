@@ -14,7 +14,6 @@ public class ShiftTypeConfiguration : IEntityTypeConfiguration<ShiftType>
             t.HasCheckConstraint("ck_shift_types_name", "btrim(name) <> ''");
             t.HasCheckConstraint("ck_shift_types_short_code", "btrim(short_code) <> ''");
             t.HasCheckConstraint("ck_shift_types_time", "start_time <> end_time");
-            t.HasCheckConstraint("ck_shift_types_required_staff_count", "required_staff_count > 0");
         });
 
         builder.Property(st => st.Name).HasMaxLength(FieldLengths.ShiftTypeName).UseCollation(Collations.Ukrainian);

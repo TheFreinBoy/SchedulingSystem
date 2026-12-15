@@ -32,6 +32,7 @@ public interface IScheduleService
         DateOnly startDate,
         DateOnly endDate,
         int? positionId = null,
+        bool includeManual = false,
         CancellationToken cancellationToken = default);
 
     Task<ActionMessageResponse> GenerateScheduleAsync(

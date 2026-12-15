@@ -57,7 +57,12 @@ export function useShiftTypes() {
                 shortCode: formData.shortCode.trim().toUpperCase(),
                 startTime: formatTimeForApi(formData.startTime),
                 endTime: formatTimeForApi(formData.endTime),
-                requiredStaffCount: Number(formData.requiredStaffCount),
+                weekdayStaffCounts: formData.weekdayStaffCounts.map(Number),
+                staffingExceptions: formData.staffingExceptions.map((item) => ({
+                    date: item.date,
+                    requiredStaffCount: Number(item.requiredStaffCount),
+                    comment: item.comment.trim() || null,
+                })),
                 positionId: Number(formData.positionId),
             };
 

@@ -20,17 +20,6 @@ public class EmployeeRepository(ApplicationDbContext context) : IEmployeeReposit
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<IReadOnlyList<Employee>> GetActiveWithAvailabilitiesAsync(
-        CancellationToken cancellationToken = default)
-    {
-        return await context.Employees
-            .AsNoTracking()
-            .Where(e => e.IsActive)
-            .Include(e => e.Availabilities)
-                .ThenInclude(a => a.AbsenceType)
-            .ToListAsync(cancellationToken);
-    }
-
     public async Task<IReadOnlyList<Employee>> GetAllWithAvailabilitiesAsync(
         CancellationToken cancellationToken = default)
     {

@@ -9,12 +9,15 @@ export default function ConfirmDialog({
     onConfirm,
     onClose,
     loading = false,
+    confirmSx = dangerBtnSx,
+    extraContent = null,
 }) {
     return (
         <Dialog open={open} onClose={onClose} slotProps={dialogPaperSlotProps}>
             <DialogTitle sx={{ fontWeight: 700 }}>{title}</DialogTitle>
             <DialogContent>
                 <Typography color="text.secondary">{children}</Typography>
+                {extraContent}
             </DialogContent>
             <DialogActions sx={{ px: 3, pb: 2 }}>
                 <Button onClick={onClose} sx={{ color: '#989898' }}>
@@ -24,7 +27,7 @@ export default function ConfirmDialog({
                     variant="contained"
                     onClick={onConfirm}
                     disabled={loading}
-                    sx={dangerBtnSx}
+                    sx={confirmSx}
                 >
                     {confirmText}
                 </Button>

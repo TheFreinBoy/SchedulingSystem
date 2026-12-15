@@ -1,5 +1,6 @@
 import { Paper, Box, Typography, Stack, TextField, Button, CircularProgress } from '@mui/material';
 import AutoAwesomeRoundedIcon from '@mui/icons-material/AutoAwesomeRounded';
+import AutorenewRoundedIcon from '@mui/icons-material/AutorenewRounded';
 import FactCheckRoundedIcon from '@mui/icons-material/FactCheckRounded';
 import DeleteSweepRoundedIcon from '@mui/icons-material/DeleteSweepRounded';
 import { inputSx, primaryBtnSx } from '../../../theme/uiStyles';
@@ -12,6 +13,7 @@ export default function ScheduleToolbar({
     validating,
     clearingRange,
     onGenerate,
+    onOpenRebuildConfirm,
     onValidate,
     onOpenClearConfirm,
 }) {
@@ -83,6 +85,30 @@ export default function ScheduleToolbar({
                         : selectedPosition
                             ? `Згенерувати (${selectedPosition.name})`
                             : 'Згенерувати'}
+                </Button>
+                <Button
+                    variant="outlined"
+                    startIcon={<AutorenewRoundedIcon />}
+                    onClick={(e) => {
+                        e.currentTarget.blur();
+                        onOpenRebuildConfirm();
+                    }}
+                    disabled={busy}
+                    sx={{
+                        borderColor: 'rgba(180, 248, 44, 0.45)',
+                        color: '#B4F82C',
+                        fontWeight: 700,
+                        px: 2,
+                        py: 0.9,
+                        borderRadius: '10px',
+                        whiteSpace: 'nowrap',
+                        '&:hover': {
+                            borderColor: '#B4F82C',
+                            bgcolor: 'rgba(180, 248, 44, 0.1)',
+                        },
+                    }}
+                >
+                    Перебудувати
                 </Button>
                 <Button
                     variant="outlined"

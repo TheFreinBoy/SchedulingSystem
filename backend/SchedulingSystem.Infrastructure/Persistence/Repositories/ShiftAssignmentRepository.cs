@@ -71,6 +71,25 @@ public class ShiftAssignmentRepository(ApplicationDbContext context) : IShiftAss
     public Task<ShiftAssignment?> GetByIdAsync(int id, CancellationToken cancellationToken = default) =>
         context.ShiftAssignments.FirstOrDefaultAsync(sa => sa.Id == id, cancellationToken);
 
+    public Task<ShiftAssignment?> GetVacancyAsync(
+        DateOnly date,
+        int shiftTypeId,
+        CancellationToken cancellationToken = default) =>
+        context.ShiftAssignments
+            .OrderBy(sa => sa.Id)
+            .FirstOrDefaultAsync(
+                sa => sa.Date == date && sa.ShiftTypeId == shiftTypeId && sa.EmployeeId == null,
+                cancellationToken);
+
+    public Task<int> CountInSlotAsync(
+        DateOnly date,
+        int shiftTypeId,
+        int excludeId,
+        CancellationToken cancellationToken = default) =>
+        context.ShiftAssignments.CountAsync(
+            sa => sa.Date == date && sa.ShiftTypeId == shiftTypeId && sa.Id != excludeId,
+            cancellationToken);
+
     public Task<bool> AnyForEmployeeAsync(int employeeId, CancellationToken cancellationToken = default) =>
         context.ShiftAssignments.AnyAsync(sa => sa.EmployeeId == employeeId, cancellationToken);
 

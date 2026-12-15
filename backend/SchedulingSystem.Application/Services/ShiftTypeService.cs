@@ -13,6 +13,17 @@ public class ShiftTypeService(
     IShiftAssignmentRepository shiftAssignmentRepository,
     IUnitOfWork unitOfWork) : IShiftTypeService
 {
+    private static readonly DayOfWeek[] Weekdays =
+    [
+        DayOfWeek.Monday,
+        DayOfWeek.Tuesday,
+        DayOfWeek.Wednesday,
+        DayOfWeek.Thursday,
+        DayOfWeek.Friday,
+        DayOfWeek.Saturday,
+        DayOfWeek.Sunday
+    ];
+
     public async Task<IReadOnlyList<ShiftTypeDto>> GetAllAsync(CancellationToken cancellationToken = default)
     {
         var shiftTypes = await shiftTypeRepository.GetAllWithPositionAsync(cancellationToken);
@@ -39,9 +50,9 @@ public class ShiftTypeService(
             ShortCode = shortCode,
             StartTime = request.StartTime,
             EndTime = request.EndTime,
-            RequiredStaffCount = request.RequiredStaffCount,
             PositionId = request.PositionId
         };
+        ApplyStaffing(shiftType, request);
 
         shiftTypeRepository.Add(shiftType);
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -69,8 +80,8 @@ public class ShiftTypeService(
         shiftType.ShortCode = shortCode;
         shiftType.StartTime = request.StartTime;
         shiftType.EndTime = request.EndTime;
-        shiftType.RequiredStaffCount = request.RequiredStaffCount;
         shiftType.PositionId = request.PositionId;
+        ApplyStaffing(shiftType, request);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -116,8 +127,52 @@ public class ShiftTypeService(
         if (request.StartTime == request.EndTime)
             throw new DomainValidationException("Час початку та завершення зміни не можуть збігатися.");
 
-        if (request.RequiredStaffCount <= 0)
-            throw new DomainValidationException("Кількість необхідного персоналу має бути не меншою за 1.");
+        if (request.WeekdayStaffCounts is not { Count: 7 })
+            throw new DomainValidationException("Вкажіть потребу в персоналі для кожного з семи днів тижня.");
+
+        var exceptions = request.StaffingExceptions ?? [];
+
+        if (request.WeekdayStaffCounts.Any(c => c < 0) || exceptions.Any(e => e.RequiredStaffCount < 0))
+            throw new DomainValidationException("Кількість необхідного персоналу не може бути від'ємною.");
+
+        if (exceptions.GroupBy(e => e.Date).Any(g => g.Count() > 1))
+            throw new DomainValidationException("Для однієї дати можна вказати лише один виняток.");
+
+        if (exceptions.Any(e => e.Comment?.Trim().Length > FieldLengths.StaffingExceptionComment))
+            throw new DomainValidationException($"Коментар до винятку не може бути довшим за {FieldLengths.StaffingExceptionComment} символів.");
+    }
+
+    private static void ApplyStaffing(ShiftType shiftType, UpsertShiftTypeRequest request)
+    {
+        for (int i = 0; i < Weekdays.Length; i++)
+        {
+            var norm = shiftType.StaffingNorms.FirstOrDefault(n => n.DayOfWeek == Weekdays[i]);
+            if (norm == null)
+            {
+                norm = new ShiftStaffingNorm { DayOfWeek = Weekdays[i] };
+                shiftType.StaffingNorms.Add(norm);
+            }
+
+            norm.RequiredStaffCount = request.WeekdayStaffCounts[i];
+        }
+
+        var requested = (request.StaffingExceptions ?? []).ToDictionary(e => e.Date);
+
+        foreach (var obsolete in shiftType.StaffingExceptions.Where(e => !requested.ContainsKey(e.Date)).ToList())
+            shiftType.StaffingExceptions.Remove(obsolete);
+
+        foreach (var (date, item) in requested)
+        {
+            var exception = shiftType.StaffingExceptions.FirstOrDefault(e => e.Date == date);
+            if (exception == null)
+            {
+                exception = new ShiftStaffingException { Date = date };
+                shiftType.StaffingExceptions.Add(exception);
+            }
+
+            exception.RequiredStaffCount = item.RequiredStaffCount;
+            exception.Comment = string.IsNullOrWhiteSpace(item.Comment) ? null : item.Comment.Trim();
+        }
     }
 
     private static ShiftTypeDto MapToDto(ShiftType shiftType, string positionName) =>
@@ -127,7 +182,13 @@ public class ShiftTypeService(
             shiftType.ShortCode,
             shiftType.StartTime,
             shiftType.EndTime,
-            shiftType.RequiredStaffCount,
+            Weekdays
+                .Select(day => shiftType.StaffingNorms.FirstOrDefault(n => n.DayOfWeek == day)?.RequiredStaffCount ?? 0)
+                .ToList(),
+            shiftType.StaffingExceptions
+                .OrderBy(e => e.Date)
+                .Select(e => new StaffingExceptionDto(e.Date, e.RequiredStaffCount, e.Comment))
+                .ToList(),
             shiftType.PositionId,
             positionName);
 }

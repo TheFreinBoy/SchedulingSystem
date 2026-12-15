@@ -74,15 +74,28 @@ public class ScheduleService(
             doubleBookingError: "Працівник вже має призначену зміну на цю дату.",
             cancellationToken);
 
-        var assignment = new ShiftAssignment(
-            request.Date,
-            shiftType,
-            request.EmployeeId,
-            request.EmployeeId.HasValue
-                ? ShiftAssignmentStatuses.Manual
-                : ShiftAssignmentStatuses.Unassigned);
+        // Призначення працівника займає наявне вакантне місце, а не додає ще одне.
+        var vacancy = request.EmployeeId.HasValue
+            ? await shiftAssignmentRepository.GetVacancyAsync(request.Date, shiftType.Id, cancellationToken)
+            : null;
 
-        shiftAssignmentRepository.Add(assignment);
+        if (vacancy != null)
+        {
+            vacancy.EmployeeId = request.EmployeeId;
+            vacancy.Status = ShiftAssignmentStatuses.Manual;
+            vacancy.ApplyShiftType(shiftType);
+        }
+        else
+        {
+            shiftAssignmentRepository.Add(new ShiftAssignment(
+                request.Date,
+                shiftType,
+                request.EmployeeId,
+                request.EmployeeId.HasValue
+                    ? ShiftAssignmentStatuses.Manual
+                    : ShiftAssignmentStatuses.Unassigned));
+        }
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return new ActionMessageResponse(
@@ -114,6 +127,9 @@ public class ScheduleService(
             doubleBookingError: "Працівник вже має іншу зміну на цю дату.",
             cancellationToken);
 
+        bool slotChanged = assignment.Date != request.Date || assignment.ShiftTypeId != shiftType.Id;
+        bool leavesVacancy = slotChanged && await SyncVacanciesOnMoveAsync(assignment, request, cancellationToken);
+
         assignment.Date = request.Date;
         assignment.EmployeeId = request.EmployeeId;
         if (!keepsTime)
@@ -126,7 +142,9 @@ public class ScheduleService(
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return new ActionMessageResponse(
-            Message: "Зміну оновлено.",
+            Message: leavesVacancy
+                ? "Зміну перенесено, звільнене місце позначено як вакантне."
+                : "Зміну оновлено.",
             Warning: warning);
     }
 
@@ -143,23 +161,31 @@ public class ScheduleService(
         DateOnly startDate,
         DateOnly endDate,
         int? positionId = null,
+        bool includeManual = false,
         CancellationToken cancellationToken = default)
     {
         EnsureValidDateRange(startDate, endDate);
 
-        var shiftsToDelete = await shiftAssignmentRepository.GetTrackedInDateRangeAsync(
+        var shiftsInRange = await shiftAssignmentRepository.GetTrackedInDateRangeAsync(
             startDate,
             endDate,
             positionId,
             cancellationToken);
 
-        if (shiftsToDelete.Count == 0)
+        if (shiftsInRange.Count == 0)
             return new ActionMessageResponse(Message: "Змін за вказаний період не знайдено.");
+
+        var shiftsToDelete = shiftsInRange
+            .Where(sa => includeManual || sa.Status != ShiftAssignmentStatuses.Manual)
+            .ToList();
+        int keptManual = shiftsInRange.Count - shiftsToDelete.Count;
 
         shiftAssignmentRepository.RemoveRange(shiftsToDelete);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return new ActionMessageResponse(Message: $"Видалено {shiftsToDelete.Count} змін.");
+        return new ActionMessageResponse(
+            Message: $"Видалено змін: {shiftsToDelete.Count}." +
+                     (keptManual > 0 ? $" Збережено ручних: {keptManual}." : string.Empty));
     }
 
     public async Task<ActionMessageResponse> GenerateScheduleAsync(
@@ -168,10 +194,23 @@ public class ScheduleService(
     {
         EnsureValidDateRange(request.StartDate, request.EndDate);
 
-        int generatedCount = await generatorService.GenerateScheduleAsync(
-            request.StartDate,
+        var startDate = request.StartDate;
+        if (request.Rebuild)
+        {
+            // Минулі дні вже відпрацьовані, тож перебудова їх не переписує.
+            var today = DateOnly.FromDateTime(DateTime.Today);
+            if (request.EndDate < today)
+                throw new DomainValidationException("Перебудувати можна лише поточні та майбутні дні.");
+
+            if (startDate < today)
+                startDate = today;
+        }
+
+        var result = await generatorService.GenerateScheduleAsync(
+            startDate,
             request.EndDate,
             request.PositionId,
+            request.Rebuild,
             cancellationToken);
 
         string scopeLabel = string.Empty;
@@ -184,8 +223,74 @@ public class ScheduleService(
             }
         }
 
-        return new ActionMessageResponse(
-            Message: $"Генерація завершена{scopeLabel}. Призначено {generatedCount} нових змін.");
+        return BuildGenerationResponse(result, request.Rebuild, scopeLabel);
+    }
+
+    /// <summary>
+    /// Переносить призначення між змінами без втрати потреби: займає вакансію на новому місці
+    /// та лишає вакансію на старому, якщо там тепер бракує людей. Повертає true, якщо вакансію створено.
+    /// </summary>
+    private async Task<bool> SyncVacanciesOnMoveAsync(
+        ShiftAssignment assignment,
+        UpsertShiftAssignmentRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (request.EmployeeId.HasValue)
+        {
+            var targetVacancy = await shiftAssignmentRepository.GetVacancyAsync(
+                request.Date,
+                request.ShiftTypeId,
+                cancellationToken);
+
+            if (targetVacancy != null)
+                shiftAssignmentRepository.Remove(targetVacancy);
+        }
+        else if (!assignment.EmployeeId.HasValue)
+        {
+            // Переноситься сама вакансія.
+            return false;
+        }
+
+        var sourceShiftType = await shiftTypeRepository.GetByIdAsync(assignment.ShiftTypeId, cancellationToken);
+        if (sourceShiftType == null)
+            return false;
+
+        int remaining = await shiftAssignmentRepository.CountInSlotAsync(
+            assignment.Date,
+            assignment.ShiftTypeId,
+            excludeId: assignment.Id,
+            cancellationToken);
+
+        if (remaining >= sourceShiftType.GetRequiredStaffCount(assignment.Date))
+            return false;
+
+        shiftAssignmentRepository.Add(new ShiftAssignment(
+            assignment.Date,
+            sourceShiftType,
+            employeeId: null,
+            ShiftAssignmentStatuses.Unassigned));
+        return true;
+    }
+
+    private static ActionMessageResponse BuildGenerationResponse(
+        ScheduleGenerationResult result,
+        bool rebuild,
+        string scopeLabel)
+    {
+        string message = rebuild
+            ? $"Графік перебудовано{scopeLabel}. Звільнено змін: {result.ReleasedCount}, " +
+              $"призначено: {result.AssignedCount}, переставлено: {result.RelocatedCount}."
+            : $"Генерація завершена{scopeLabel}. Призначено нових змін: {result.AssignedCount}.";
+
+        var warnings = new List<string>();
+
+        if (result.VacantCount > 0)
+            warnings.Add($"Вакантних місць: {result.VacantCount}.");
+
+        if (result.ManualConflictsCount > 0)
+            warnings.Add($"Ручних змін із порушеннями: {result.ManualConflictsCount}, їх потрібно виправити самостійно.");
+
+        return new ActionMessageResponse(message, warnings.Count > 0 ? string.Join(" ", warnings) : null);
     }
 
     private static void EnsureValidDateRange(DateOnly startDate, DateOnly endDate)

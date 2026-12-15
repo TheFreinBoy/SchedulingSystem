@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Box, Button, CircularProgress } from '@mui/material';
+import { Box, Button, Checkbox, CircularProgress, FormControlLabel } from '@mui/material';
 import UnfoldMoreRoundedIcon from '@mui/icons-material/UnfoldMoreRounded';
 import UnfoldLessRoundedIcon from '@mui/icons-material/UnfoldLessRounded';
 import { useAuth } from '../auth/context/AuthContext';
+import { primaryBtnSx } from '../../theme/uiStyles';
 import { getTodayStr, getPlusDaysStr } from '../../utils/dateUtils';
 import PageHeader from '../../components/ui/PageHeader';
 import PositionFilterBar from '../../components/ui/PositionFilterBar';
@@ -49,6 +50,8 @@ export default function SchedulePage() {
     });
 
     const [confirmClearDialog, setConfirmClearDialog] = useState(false);
+    const [clearManualToo, setClearManualToo] = useState(false);
+    const [confirmRebuildDialog, setConfirmRebuildDialog] = useState(false);
     const [auditDialogOpen, setAuditDialogOpen] = useState(false);
     const [auditReport, setAuditReport] = useState(null);
     const [quickDeleteTarget, setQuickDeleteTarget] = useState(null);
@@ -66,11 +69,16 @@ export default function SchedulePage() {
         return true;
     };
 
-    const handleGenerate = async () => {
+    const handleGenerate = async (rebuild = false) => {
+        setConfirmRebuildDialog(false);
         if (!validateRange()) return;
         try {
-            const data = await generateSchedule(genRange.startDate, genRange.endDate);
-            showSuccess(data?.message || 'Розклад успішно згенеровано!');
+            const data = await generateSchedule(genRange.startDate, genRange.endDate, rebuild);
+            if (data?.warning) {
+                showWarning(`${data.message} ${data.warning}`);
+            } else {
+                showSuccess(data?.message || 'Розклад успішно згенеровано!');
+            }
         } catch (err) {
             showError(err.message);
         }
@@ -91,7 +99,7 @@ export default function SchedulePage() {
         setConfirmClearDialog(false);
         if (!validateRange()) return;
         try {
-            const data = await clearScheduleRange(genRange.startDate, genRange.endDate);
+            const data = await clearScheduleRange(genRange.startDate, genRange.endDate, clearManualToo);
             showSuccess(data?.message || 'Зміни за період видалено.');
         } catch (err) {
             showError(err.message);
@@ -119,7 +127,7 @@ export default function SchedulePage() {
             if (data?.warning) {
                 showWarning(data.warning);
             } else {
-                showSuccess(`Зміну перенесено на ${newDate}.`);
+                showSuccess(data?.message || `Зміну перенесено на ${newDate}.`);
             }
         } catch (err) {
             dropInfo.revert();
@@ -234,9 +242,13 @@ export default function SchedulePage() {
                     generating={generating}
                     validating={validating}
                     clearingRange={clearingRange}
-                    onGenerate={handleGenerate}
+                    onGenerate={() => handleGenerate()}
+                    onOpenRebuildConfirm={() => setConfirmRebuildDialog(true)}
                     onValidate={handleValidate}
-                    onOpenClearConfirm={() => setConfirmClearDialog(true)}
+                    onOpenClearConfirm={() => {
+                        setClearManualToo(false);
+                        setConfirmClearDialog(true);
+                    }}
                 />
             )}
 
@@ -312,21 +324,49 @@ export default function SchedulePage() {
                     </ConfirmDialog>
 
                     <ConfirmDialog
+                        open={confirmRebuildDialog}
+                        title="Перебудувати графік?"
+                        confirmText="Перебудувати"
+                        confirmSx={{ ...primaryBtnSx, px: 2.5 }}
+                        onConfirm={() => handleGenerate(true)}
+                        onClose={() => setConfirmRebuildDialog(false)}
+                    >
+                        Система звільнить згенеровані зміни, які порушують правила або перевищують потребу, і знайде їм
+                        заміну. За потреби переставить інших працівників. Ручні призначення та минулі дні не
+                        зміняться. Період: <strong style={{ color: '#F3F3F3' }}>{genRange.startDate}</strong> –{' '}
+                        <strong style={{ color: '#F3F3F3' }}>{genRange.endDate}</strong>
+                        {selectedPosition ? `, посада: ${selectedPosition.name}` : ''}.
+                    </ConfirmDialog>
+
+                    <ConfirmDialog
                         open={confirmClearDialog}
                         title="Очистити розклад за період?"
-                        confirmText="Очистити все"
+                        confirmText="Очистити"
                         onConfirm={handleClearRange}
                         onClose={() => setConfirmClearDialog(false)}
+                        extraContent={
+                            <FormControlLabel
+                                sx={{ mt: 1.5 }}
+                                control={
+                                    <Checkbox
+                                        checked={clearManualToo}
+                                        onChange={(e) => setClearManualToo(e.target.checked)}
+                                        sx={{ color: '#989898', '&.Mui-checked': { color: '#F87171' } }}
+                                    />
+                                }
+                                label="Видалити й ручні призначення"
+                            />
+                        }
                     >
                         {selectedPosition ? (
                             <>
-                                Усі зміни для посади <strong style={{ color: '#F3F3F3' }}>{selectedPosition.name}</strong> з{' '}
+                                Згенеровані та вакантні зміни для посади <strong style={{ color: '#F3F3F3' }}>{selectedPosition.name}</strong> з{' '}
                                 <strong style={{ color: '#F3F3F3' }}>{genRange.startDate}</strong> по{' '}
                                 <strong style={{ color: '#F3F3F3' }}>{genRange.endDate}</strong> будуть видалені.
                             </>
                         ) : (
                             <>
-                                Усі призначені зміни (для всіх посад) з{' '}
+                                Згенеровані та вакантні зміни (для всіх посад) з{' '}
                                 <strong style={{ color: '#F3F3F3' }}>{genRange.startDate}</strong> по{' '}
                                 <strong style={{ color: '#F3F3F3' }}>{genRange.endDate}</strong> будуть видалені.
                             </>

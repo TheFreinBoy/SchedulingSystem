@@ -9,7 +9,6 @@ public interface IEmployeeRepository
         DateOnly weekEnd,
         CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<Employee>> GetActiveWithAvailabilitiesAsync(CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Employee>> GetAllWithAvailabilitiesAsync(CancellationToken cancellationToken = default);
     Task<Employee?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
     Task<Employee?> GetByIdWithAvailabilitiesAsync(int id, CancellationToken cancellationToken = default);

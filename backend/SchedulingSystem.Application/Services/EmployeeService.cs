@@ -120,7 +120,18 @@ public class EmployeeService(
         {
             employee.IsActive = false;
             await unitOfWork.SaveChangesAsync(cancellationToken);
-            return new ActionMessageResponse(Message: "Працівника переведено в архів (збережено історію змін).");
+
+            int futureShifts = await shiftAssignmentRepository.CountForEmployeeInRangeAsync(
+                id,
+                DateOnly.FromDateTime(DateTime.Today),
+                DateOnly.MaxValue,
+                cancellationToken);
+
+            return new ActionMessageResponse(
+                Message: "Працівника переведено в архів (збережено історію змін).",
+                Warning: futureShifts > 0
+                    ? $"За працівником лишилися майбутні зміни ({futureShifts} шт.). Щоб знайти заміну, перебудуйте графік."
+                    : null);
         }
 
         employeeRepository.Remove(employee);

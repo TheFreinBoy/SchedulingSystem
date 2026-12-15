@@ -50,8 +50,9 @@ public class ShiftAssignmentsController(IScheduleService scheduleService) : Cont
         [FromQuery] DateOnly startDate,
         [FromQuery] DateOnly endDate,
         [FromQuery] int? positionId,
-        CancellationToken cancellationToken) =>
-        Ok(await scheduleService.DeleteRangeAsync(startDate, endDate, positionId, cancellationToken));
+        [FromQuery] bool includeManual = false,
+        CancellationToken cancellationToken = default) =>
+        Ok(await scheduleService.DeleteRangeAsync(startDate, endDate, positionId, includeManual, cancellationToken));
 
     [HttpPost("Generate")]
     public async Task<ActionResult<ActionMessageResponse>> GenerateSchedule(

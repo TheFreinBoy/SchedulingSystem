@@ -10,6 +10,8 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<Employee> Employees => Set<Employee>();
     public DbSet<User> Users => Set<User>();
     public DbSet<ShiftType> ShiftTypes => Set<ShiftType>();
+    public DbSet<ShiftStaffingNorm> ShiftStaffingNorms => Set<ShiftStaffingNorm>();
+    public DbSet<ShiftStaffingException> ShiftStaffingExceptions => Set<ShiftStaffingException>();
     public DbSet<AbsenceType> AbsenceTypes => Set<AbsenceType>();
     public DbSet<EmployeeAvailability> EmployeeAvailabilities => Set<EmployeeAvailability>();
     public DbSet<ShiftAssignment> ShiftAssignments => Set<ShiftAssignment>();

@@ -172,7 +172,7 @@ public class AvailabilityService(
             cancellationToken);
 
         return conflictingShiftsCount > 0
-            ? $"{prefix}, але у працівника вже є призначені зміни ({conflictingShiftsCount} шт.) у цей період."
+            ? $"{prefix}, але у працівника вже є призначені зміни ({conflictingShiftsCount} шт.) у цей період. Щоб знайти заміну, перебудуйте графік."
             : null;
     }
 }

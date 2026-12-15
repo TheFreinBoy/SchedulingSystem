@@ -49,7 +49,7 @@ export default function EmployeesPage() {
         saveEmployee,
         deleteEmployee,
     } = useEmployees();
-    const { toast, showSuccess, closeToast } = useToast();
+    const { toast, showSuccess, showWarning, closeToast } = useToast();
 
     const [dialogOpen, setDialogOpen] = useState(false);
     const [editingEmployee, setEditingEmployee] = useState(null);
@@ -114,7 +114,11 @@ export default function EmployeesPage() {
         try {
             const res = await deleteEmployee(editingEmployee.id);
             setDialogOpen(false);
-            showSuccess(res?.message || 'Працівника видалено.');
+            if (res?.warning) {
+                showWarning(`${res.message} ${res.warning}`);
+            } else {
+                showSuccess(res?.message || 'Працівника видалено.');
+            }
         } catch (err) {
             setErrorMsg(err.message);
         }

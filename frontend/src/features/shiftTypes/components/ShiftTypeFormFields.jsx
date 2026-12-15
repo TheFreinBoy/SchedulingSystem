@@ -1,5 +1,6 @@
 import { TextField, MenuItem, Stack } from '@mui/material';
 import { inputSx } from '../../../theme/uiStyles';
+import StaffingFields from './StaffingFields';
 
 export default function ShiftTypeFormFields({
     formData,
@@ -67,15 +68,13 @@ export default function ShiftTypeFormFields({
                     onChange={(e) => onChangeField('endTime', e.target.value)}
                     sx={inputSx}
                 />
-                <TextField
-                    label="Потрібно персоналу"
-                    type="number"
-                    fullWidth
-                    value={formData.requiredStaffCount}
-                    onChange={(e) => onChangeField('requiredStaffCount', e.target.value)}
-                    sx={inputSx}
-                />
             </Stack>
+
+            <StaffingFields
+                weekdayStaffCounts={formData.weekdayStaffCounts}
+                staffingExceptions={formData.staffingExceptions}
+                onChangeField={onChangeField}
+            />
         </>
     );
 }

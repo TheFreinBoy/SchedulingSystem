@@ -23,6 +23,19 @@ public interface IShiftAssignmentRepository
         CancellationToken cancellationToken = default);
 
     Task<ShiftAssignment?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
+    /// <summary>Вакантне (без працівника) місце на зміну у вказану дату.</summary>
+    Task<ShiftAssignment?> GetVacancyAsync(
+        DateOnly date,
+        int shiftTypeId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Кількість зайнятих і вакантних місць на зміну, крім указаного призначення.</summary>
+    Task<int> CountInSlotAsync(
+        DateOnly date,
+        int shiftTypeId,
+        int excludeId,
+        CancellationToken cancellationToken = default);
+
     Task<bool> AnyForEmployeeAsync(int employeeId, CancellationToken cancellationToken = default);
     Task<bool> AnyForShiftTypeAsync(int shiftTypeId, CancellationToken cancellationToken = default);
     Task<int> CountForEmployeeInRangeAsync(
