@@ -243,6 +243,18 @@ public class ScheduleValidationService(
 
         var conflicts = new List<ScheduleConflictDto>();
 
+        // Правила перевіряються окремо для кожного працівника, тому його зміни відбираються один раз.
+        var assignmentsByEmployee = allAssignments
+            .Where(sa => sa.EmployeeId.HasValue)
+            .ToLookup(sa => sa.EmployeeId!.Value);
+
+        string ExplainVacancy(DateOnly date, ShiftType shift) => StaffingAnalyzer.ExplainVacancy(
+            targetActiveEmployees
+                .Where(e => e.PositionId == shift.PositionId)
+                .Select(e => (e, (IReadOnlyCollection<RuleViolation>)ValidateCandidateAssignment(
+                    e, date, shift, assignmentsByEmployee[e.Id].ToList())))
+                .ToList());
+
         int daysCount = endDate.DayNumber - startDate.DayNumber + 1;
         int totalRequiredSlots = 0;
         int filledSlots = 0;
@@ -266,7 +278,7 @@ public class ScheduleValidationService(
                         "Непризначено",
                         shift.Name,
                         ScheduleRuleCodes.Understaffed,
-                        $"Призначено {assigned} з {required} працівників."));
+                        $"Призначено {assigned} з {required} працівників. {ExplainVacancy(date, shift)}"));
                 }
             }
         }
@@ -349,6 +361,20 @@ public class ScheduleValidationService(
             ? Math.Round((double)filledSlots / totalRequiredSlots * 100.0, 1)
             : 100.0;
 
+        var staffShortages = filledSlots < totalRequiredSlots
+            ? targetShiftTypes
+                .GroupBy(st => st.PositionId)
+                .Select(shifts => StaffingAnalyzer.FindShortage(
+                    shifts.ToList(),
+                    targetActiveEmployees.Where(e => e.PositionId == shifts.Key).ToList(),
+                    periodAssignments.Count(sa => sa.EmployeeId.HasValue && shifts.Any(st => st.Id == sa.ShiftTypeId)),
+                    startDate,
+                    endDate))
+                .OfType<StaffShortageDto>()
+                .OrderBy(s => s.PositionName)
+                .ToList()
+            : [];
+
         return new ScheduleAuditReportDto(
             startDate,
             endDate,
@@ -357,6 +383,7 @@ public class ScheduleValidationService(
             coveragePercent,
             Math.Round(avgWorkload, 1),
             conflicts.Count,
-            conflicts);
+            conflicts,
+            staffShortages);
     }
 }

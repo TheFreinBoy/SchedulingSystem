@@ -39,7 +39,8 @@ internal static class Build
             ShortCode = $"З{id}",
             StartTime = TimeOnly.Parse(start),
             EndTime = TimeOnly.Parse(end),
-            PositionId = positionId
+            PositionId = positionId,
+            Position = new Position { Id = positionId, Name = $"Посада {positionId}" }
         };
 
         foreach (var day in Enum.GetValues<DayOfWeek>())

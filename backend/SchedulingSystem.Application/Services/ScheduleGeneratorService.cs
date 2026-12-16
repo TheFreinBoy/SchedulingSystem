@@ -14,7 +14,8 @@ namespace SchedulingSystem.Application.Services;
 ///          фазового зсуву циклів змінності та багатокритеріальної штрафної функції.
 /// Фаза 2 — Локальний пошук:
 ///          2A) Augmenting Relocation Repair (усунення вакантних слотів через ланцюжки перестановок);
-///          2B) 2-Opt Move/Swap (мінімізація дисперсії робочих годин, вихідних змін та фрагментації відпочинку).
+///          2B) Move/Swap/Segment Swap (мінімізація дисперсії робочих годин, вихідних змін та фрагментації відпочинку, див. WorkloadBalancer);
+///          2C) Shortage Leveling (лише за нестачі людей: рівномірний розподіл вакансій між днями, див. ShortageLeveler).
 /// </summary>
 public class ScheduleGeneratorService(
     IShiftTypeRepository shiftTypeRepository,
@@ -40,8 +41,6 @@ public class ScheduleGeneratorService(
 
     private const int MaxRepairPasses = 3;
     private const int RepairSearchRadiusDays = 6;
-    private const int MaxBalancingPasses = 25;
-    private const double ObjectiveImprovementEpsilon = 1e-5;
 
     public async Task<ScheduleGenerationResult> GenerateScheduleAsync(
         DateOnly startDate,
@@ -94,58 +93,53 @@ public class ScheduleGeneratorService(
             .ToDictionary(g => g.Key, g => g.ToList());
 
         // Фаза 0 (лише перебудова): звільнення згенерованих змін, які порушують правила або перевищують норму.
-        // Решта згенерованих змін лишається на місці, але може бути донором у фазі 2A. Ручні зміни не змінюються.
-        var released = new List<ShiftAssignment>();
-        var relocatable = new Dictionary<ShiftAssignment, ShiftAssignment>();
-
-        if (rebuild)
-        {
-            released = ReleaseProblemAssignments(startDate, endDate, targetShiftTypes, allEmployees, activeAssignments);
-            relocatable = ReplaceGeneratedWithCopies(startDate, endDate, targetShiftTypes, activeAssignments);
-        }
+        var released = rebuild
+            ? ReleaseProblemAssignments(startDate, endDate, targetShiftTypes, allEmployees, activeAssignments)
+            : [];
 
         var phaseOffsets = ComputeCohortPhaseOffsets(employeesByPosition, activeAssignments, startDate);
 
-        var mutableAssignments = new List<ShiftAssignment>();
-        var unfilledSlots = new List<(DateOnly Date, ShiftType Shift)>();
-
-        // Фаза 1: Конструктивна побудова за евристикою MRV + багатокритеріальний скоринг
-        RunConstructiveMrvPhase(
+        Plan BuildPlan(bool staggered) => RunConstructionAndRepair(
             startDate,
             endDate,
+            rebuild,
+            staggered,
             targetShiftTypes,
+            shiftTypesMap,
             employeesByPosition,
+            employeeMap,
             phaseOffsets,
-            activeAssignments,
-            mutableAssignments,
-            unfilledSlots);
+            activeAssignments);
 
-        // Фаза 2A: Усунення вакантних слотів через ланцюжки перестановок (Augmenting Relocation)
-        if (unfilledSlots.Count > 0 && mutableAssignments.Count + relocatable.Count > 0)
+        var plan = BuildPlan(staggered: false);
+
+        // Коли людей бракує, день за днем заповнюються будні, а на вихідні в усіх закінчується норма.
+        // Тоді будується другий варіант, де працівники виходять за зсунутими циклами, і обирається кращий.
+        if (plan.UnfilledSlots.Count > 0)
         {
-            RunAugmentingRepairPhase(
-                startDate,
-                endDate,
-                employeesByPosition,
-                employeeMap,
-                shiftTypesMap,
-                phaseOffsets,
-                activeAssignments,
-                mutableAssignments,
-                relocatable.Keys,
-                unfilledSlots);
+            var staggeredPlan = BuildPlan(staggered: true);
+            var score = LevelShortage(plan, startDate, endDate, targetShiftTypes, employeesByPosition);
+            var staggeredScore = LevelShortage(staggeredPlan, startDate, endDate, targetShiftTypes, employeesByPosition);
+
+            if (staggeredScore.CompareTo(score) < 0)
+                plan = staggeredPlan;
         }
 
-        // Фаза 2B: Локальний пошук 2-Opt для вирівнювання дисперсії навантаження та вихідних
-        if (mutableAssignments.Count > 1)
+        activeAssignments = plan.ActiveAssignments;
+        var mutableAssignments = plan.CreatedAssignments;
+        var relocatable = plan.Relocatable;
+
+        // Фаза 2B: Локальний пошук для вирівнювання годин і змін у вихідні між працівниками
+        foreach (var (shiftPositionId, cohort) in employeesByPosition)
         {
-            RunLocalSearchBalancingPhase(
-                startDate,
-                endDate,
-                employeesByPosition,
+            new WorkloadBalancer(
+                validationService,
+                cohort,
                 shiftTypesMap,
                 activeAssignments,
-                mutableAssignments);
+                mutableAssignments.Where(sa => shiftTypesMap[sa.ShiftTypeId].PositionId == shiftPositionId).ToList(),
+                startDate,
+                endDate).Balance();
         }
 
         // Синхронізація вакантних слотів (Unassigned) та збереження результатів у БД
@@ -227,6 +221,108 @@ public class ScheduleGeneratorService(
             relocatedCount,
             vacantCount,
             manualConflicts);
+    }
+
+    /// <summary>Варіант графіка. Кожен має власні копії згенерованих змін, тож варіанти не впливають один на одного.</summary>
+    private sealed record Plan(
+        List<ShiftAssignment> ActiveAssignments,
+        List<ShiftAssignment> CreatedAssignments,
+        Dictionary<ShiftAssignment, ShiftAssignment> Relocatable,
+        List<(DateOnly Date, ShiftType Shift)> UnfilledSlots);
+
+    /// <param name="staggered">Спочатку призначати лише тих, у кого за зсунутим циклом робочий день.</param>
+    private Plan RunConstructionAndRepair(
+        DateOnly startDate,
+        DateOnly endDate,
+        bool rebuild,
+        bool staggered,
+        IReadOnlyList<ShiftType> targetShiftTypes,
+        IReadOnlyDictionary<int, ShiftType> shiftTypesMap,
+        IReadOnlyDictionary<int, List<Employee>> employeesByPosition,
+        IReadOnlyDictionary<int, Employee> employeeMap,
+        IReadOnlyDictionary<int, int> phaseOffsets,
+        IReadOnlyCollection<ShiftAssignment> initialAssignments)
+    {
+        var activeAssignments = initialAssignments.ToList();
+        var createdAssignments = new List<ShiftAssignment>();
+        var unfilledSlots = new List<(DateOnly Date, ShiftType Shift)>();
+
+        // Згенеровані зміни лишаються на місці, але можуть бути донорами у фазі 2A. Ручні зміни не змінюються.
+        var relocatable = rebuild
+            ? ReplaceGeneratedWithCopies(startDate, endDate, targetShiftTypes, activeAssignments)
+            : [];
+
+        void Construct(bool onlyInPhase)
+        {
+            unfilledSlots.Clear();
+            RunConstructiveMrvPhase(
+                startDate,
+                endDate,
+                targetShiftTypes,
+                employeesByPosition,
+                phaseOffsets,
+                onlyInPhase,
+                activeAssignments,
+                createdAssignments,
+                unfilledSlots);
+        }
+
+        // Фаза 1: Конструктивна побудова за евристикою MRV + багатокритеріальний скоринг
+        if (staggered)
+            Construct(onlyInPhase: true);
+        Construct(onlyInPhase: false);
+
+        // Фаза 2A: Усунення вакантних слотів через ланцюжки перестановок (Augmenting Relocation)
+        if (unfilledSlots.Count > 0 && createdAssignments.Count + relocatable.Count > 0)
+        {
+            RunAugmentingRepairPhase(
+                startDate,
+                endDate,
+                employeesByPosition,
+                employeeMap,
+                shiftTypesMap,
+                phaseOffsets,
+                activeAssignments,
+                createdAssignments,
+                relocatable.Keys,
+                unfilledSlots);
+        }
+
+        return new Plan(activeAssignments, createdAssignments, relocatable, unfilledSlots);
+    }
+
+    /// <summary>
+    /// Фаза 2C: рівномірний розподіл нестачі між днями. Переносяться лише щойно створені зміни.
+    /// Повертає оцінку варіанта, де менше — краще: спочатку вакантні місця, потім нерівномірність і дроблення графіків.
+    /// </summary>
+    private (int Missing, double Penalty) LevelShortage(
+        Plan plan,
+        DateOnly startDate,
+        DateOnly endDate,
+        IReadOnlyList<ShiftType> targetShiftTypes,
+        IReadOnlyDictionary<int, List<Employee>> employeesByPosition)
+    {
+        int missing = 0;
+        double penalty = 0;
+
+        foreach (var shiftTypes in targetShiftTypes.GroupBy(st => st.PositionId))
+        {
+            var shiftTypeIds = shiftTypes.Select(st => st.Id).ToHashSet();
+            var leveler = new ShortageLeveler(
+                validationService,
+                employeesByPosition[shiftTypes.Key],
+                shiftTypes,
+                plan.ActiveAssignments,
+                startDate,
+                endDate);
+
+            leveler.Level(plan.CreatedAssignments.Where(sa => shiftTypeIds.Contains(sa.ShiftTypeId)).ToList());
+
+            missing += leveler.MissingCount;
+            penalty += leveler.Penalty;
+        }
+
+        return (missing, Math.Round(penalty, 6));
     }
 
     private List<ShiftAssignment> ReleaseProblemAssignments(
@@ -454,6 +550,7 @@ public class ScheduleGeneratorService(
         IReadOnlyList<ShiftType> targetShiftTypes,
         IReadOnlyDictionary<int, List<Employee>> employeesByPosition,
         IReadOnlyDictionary<int, int> phaseOffsets,
+        bool onlyInPhase,
         List<ShiftAssignment> activeAssignments,
         List<ShiftAssignment> mutableAssignments,
         List<(DateOnly Date, ShiftType Shift)> unfilledSlots)
@@ -486,6 +583,7 @@ public class ScheduleGeneratorService(
                 {
                     var cohort = employeesByPosition.GetValueOrDefault(entry.Shift.PositionId) ?? [];
                     var candidates = cohort
+                        .Where(emp => !onlyInPhase || IsWorkingPhase(emp, date, startDate, phaseOffsets))
                         .Where(emp => validationService
                             .ValidateCandidateAssignment(emp, date, entry.Shift, activeAssignments)
                             .Count == 0)
@@ -744,189 +842,6 @@ public class ScheduleGeneratorService(
         }
     }
 
-    private void RunLocalSearchBalancingPhase(
-        DateOnly startDate,
-        DateOnly endDate,
-        IReadOnlyDictionary<int, List<Employee>> employeesByPosition,
-        IReadOnlyDictionary<int, ShiftType> shiftTypesMap,
-        List<ShiftAssignment> activeAssignments,
-        List<ShiftAssignment> mutableAssignments)
-    {
-        int periodDays = Math.Max(1, endDate.DayNumber - startDate.DayNumber + 1);
-        double weeksFactor = Math.Max(1.0, periodDays / 7.0);
-
-        foreach (var (posId, cohort) in employeesByPosition)
-        {
-            if (cohort.Count < 2)
-                continue;
-
-            var cohortIds = cohort.Select(e => e.Id).ToHashSet();
-            var cohortMutable = mutableAssignments
-                .Where(sa => sa.EmployeeId.HasValue &&
-                             cohortIds.Contains(sa.EmployeeId.Value) &&
-                             shiftTypesMap.TryGetValue(sa.ShiftTypeId, out var st) &&
-                             st.PositionId == posId)
-                .ToList();
-
-            if (cohortMutable.Count == 0)
-                continue;
-
-            double currentObj = ComputeCohortObjective(
-                cohort,
-                activeAssignments,
-                startDate,
-                endDate,
-                weeksFactor);
-
-            for (int pass = 0; pass < MaxBalancingPasses; pass++)
-            {
-                bool improved = false;
-
-                // Оператор 1: Передача зміни (1-Move) від більш завантаженого до менш завантаженого працівника
-                foreach (var assignment in cohortMutable)
-                {
-                    int originalEmpId = assignment.EmployeeId!.Value;
-                    var shift = shiftTypesMap[assignment.ShiftTypeId];
-
-                    foreach (var receiver in cohort)
-                    {
-                        if (receiver.Id == originalEmpId)
-                            continue;
-
-                        if (receiver.Availabilities.Any(a => a.BlocksWorkOn(assignment.Date)))
-                            continue;
-
-                        if (activeAssignments.Any(sa => sa.EmployeeId == receiver.Id && sa.Date == assignment.Date))
-                            continue;
-
-                        assignment.EmployeeId = receiver.Id;
-                        double candidateObj = ComputeCohortObjective(
-                            cohort,
-                            activeAssignments,
-                            startDate,
-                            endDate,
-                            weeksFactor);
-
-                        if (candidateObj >= currentObj - ObjectiveImprovementEpsilon)
-                        {
-                            assignment.EmployeeId = originalEmpId;
-                            continue;
-                        }
-
-                        assignment.EmployeeId = originalEmpId;
-                        activeAssignments.Remove(assignment);
-
-                        bool valid = validationService
-                            .ValidateCandidateAssignment(receiver, assignment.Date, shift, activeAssignments)
-                            .Count == 0;
-
-                        if (valid)
-                        {
-                            assignment.EmployeeId = receiver.Id;
-                            activeAssignments.Add(assignment);
-                            currentObj = candidateObj;
-                            improved = true;
-                            break;
-                        }
-
-                        activeAssignments.Add(assignment);
-                    }
-                }
-
-                // Оператор 2: Парний обмін змінами (2-Swap) між двома працівниками однієї посади
-                for (int i = 0; i < cohortMutable.Count; i++)
-                {
-                    var a1 = cohortMutable[i];
-                    var s1 = shiftTypesMap[a1.ShiftTypeId];
-
-                    for (int j = i + 1; j < cohortMutable.Count; j++)
-                    {
-                        var a2 = cohortMutable[j];
-                        int emp1Id = a1.EmployeeId!.Value;
-                        int emp2Id = a2.EmployeeId!.Value;
-
-                        if (emp1Id == emp2Id)
-                            continue;
-
-                        if (a1.Date == a2.Date && a1.ShiftTypeId == a2.ShiftTypeId)
-                            continue;
-
-                        var emp1 = cohort.First(e => e.Id == emp1Id);
-                        var emp2 = cohort.First(e => e.Id == emp2Id);
-                        var s2 = shiftTypesMap[a2.ShiftTypeId];
-
-                        if (emp1.Availabilities.Any(a => a.BlocksWorkOn(a2.Date)) ||
-                            emp2.Availabilities.Any(a => a.BlocksWorkOn(a1.Date)))
-                        {
-                            continue;
-                        }
-
-                        if (a1.Date != a2.Date)
-                        {
-                            bool emp1BusyOnD2 = activeAssignments.Any(
-                                sa => sa != a1 && sa.EmployeeId == emp1Id && sa.Date == a2.Date);
-                            bool emp2BusyOnD1 = activeAssignments.Any(
-                                sa => sa != a2 && sa.EmployeeId == emp2Id && sa.Date == a1.Date);
-
-                            if (emp1BusyOnD2 || emp2BusyOnD1)
-                                continue;
-                        }
-
-                        // O(1)/швидка перевірка цільової функції до повної перевірки обмежень
-                        a1.EmployeeId = emp2Id;
-                        a2.EmployeeId = emp1Id;
-                        double candidateObj = ComputeCohortObjective(
-                            cohort,
-                            activeAssignments,
-                            startDate,
-                            endDate,
-                            weeksFactor);
-
-                        if (candidateObj >= currentObj - ObjectiveImprovementEpsilon)
-                        {
-                            a1.EmployeeId = emp1Id;
-                            a2.EmployeeId = emp2Id;
-                            continue;
-                        }
-
-                        a1.EmployeeId = emp1Id;
-                        a2.EmployeeId = emp2Id;
-
-                        activeAssignments.Remove(a1);
-                        activeAssignments.Remove(a2);
-
-                        bool validForEmp1 = validationService
-                            .ValidateCandidateAssignment(emp1, a2.Date, s2, activeAssignments)
-                            .Count == 0;
-
-                        bool validForEmp2 = validForEmp1 && validationService
-                            .ValidateCandidateAssignment(emp2, a1.Date, s1, activeAssignments)
-                            .Count == 0;
-
-                        if (validForEmp1 && validForEmp2)
-                        {
-                            a1.EmployeeId = emp2Id;
-                            a2.EmployeeId = emp1Id;
-                            activeAssignments.Add(a1);
-                            activeAssignments.Add(a2);
-                            currentObj = candidateObj;
-                            improved = true;
-                            s1 = shiftTypesMap[a1.ShiftTypeId];
-                        }
-                        else
-                        {
-                            activeAssignments.Add(a1);
-                            activeAssignments.Add(a2);
-                        }
-                    }
-                }
-
-                if (!improved)
-                    break;
-            }
-        }
-    }
-
     private Employee? SelectBestValidCandidate(
         IReadOnlyList<Employee> cohort,
         int? excludeEmployeeId,
@@ -973,6 +888,19 @@ public class ScheduleGeneratorService(
         }
 
         return best;
+    }
+
+    /// <summary>Чи припадає день на робочу частину циклу працівника (наприклад, перші 5 днів із 7 для 5/2).</summary>
+    private static bool IsWorkingPhase(
+        Employee employee,
+        DateOnly date,
+        DateOnly startDate,
+        IReadOnlyDictionary<int, int> phaseOffsets)
+    {
+        int workDays = employee.GetEffectiveWorkDaysPattern();
+        int cycleLength = workDays + employee.GetEffectiveOffDaysPattern();
+        int day = date.DayNumber - startDate.DayNumber + phaseOffsets.GetValueOrDefault(employee.Id);
+        return day % cycleLength < workDays;
     }
 
     private static double EvaluateCandidateSoftCost(
@@ -1036,11 +964,7 @@ public class ScheduleGeneratorService(
         // Штраф за вихід поза ідеальною фазою циклу (запобігає синхронним вихідним у 2/2, 3/3, 5/2)
         int workDays = emp.GetEffectiveWorkDaysPattern();
         int offDays = emp.GetEffectiveOffDaysPattern();
-        int cycleLen = workDays + offDays;
-        int offset = phaseOffsets.GetValueOrDefault(emp.Id, 0);
-        int dayOffset = date.DayNumber - startDate.DayNumber;
-        int cyclePos = ((dayOffset + offset) % cycleLen + cycleLen) % cycleLen;
-        double phasePenalty = cyclePos < workDays ? 0.0 : 1.0;
+        double phasePenalty = IsWorkingPhase(emp, date, startDate, phaseOffsets) ? 0.0 : 1.0;
 
         // Неперервність робочих та вихідних блоків (уникнення «рваного» графіка 1 через 1)
         double continuityPenalty = 0.0;
@@ -1100,102 +1024,6 @@ public class ScheduleGeneratorService(
                + WeightBlockContinuity * continuityPenalty
                + WeightShiftRotation * shiftRotationPenalty
                + WeightWeekendFairness * weekendPenalty;
-    }
-
-    private static double ComputeCohortObjective(
-        IReadOnlyList<Employee> cohort,
-        IReadOnlyCollection<ShiftAssignment> activeAssignments,
-        DateOnly startDate,
-        DateOnly endDate,
-        double weeksFactor)
-    {
-        int n = cohort.Count;
-        Span<double> loadRatios = n <= 64 ? stackalloc double[n] : new double[n];
-        Span<double> weekendCounts = n <= 64 ? stackalloc double[n] : new double[n];
-
-        double sumLoad = 0;
-        double sumWeekend = 0;
-        double totalFragmentationPenalty = 0;
-
-        for (int i = 0; i < n; i++)
-        {
-            var emp = cohort[i];
-            double periodHours = 0;
-            int weekendCount = 0;
-
-            var empShifts = activeAssignments
-                .Where(sa => sa.EmployeeId == emp.Id && sa.Date >= startDate.AddDays(-2) && sa.Date <= endDate.AddDays(2))
-                .OrderBy(sa => sa.Date)
-                .ToList();
-
-            var workedSet = new HashSet<DateOnly>();
-
-            foreach (var sa in empShifts)
-            {
-                workedSet.Add(sa.Date);
-
-                if (sa.Date < startDate || sa.Date > endDate)
-                    continue;
-
-                periodHours += sa.GetDurationHours();
-
-                if (sa.Date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
-                {
-                    weekendCount++;
-                }
-            }
-
-            // Штраф за поодинокі «розірвані» вихідні дні (коли працівник працює d-1 та d+1, маючи норму відпочинку >= 2)
-            int minOff = emp.GetEffectiveOffDaysPattern();
-            double empFrag = 0;
-
-            if (minOff >= 2)
-            {
-                for (var d = startDate; d <= endDate; d = d.AddDays(1))
-                {
-                    if (!workedSet.Contains(d) &&
-                        workedSet.Contains(d.AddDays(-1)) &&
-                        workedSet.Contains(d.AddDays(1)))
-                    {
-                        empFrag += 1.0;
-                    }
-                }
-            }
-
-            // Штраф за зворотні циркадні переходи (вечір -> ранок на наступний день)
-            for (int k = 1; k < empShifts.Count; k++)
-            {
-                var prev = empShifts[k - 1];
-                var curr = empShifts[k];
-                if (curr.Date == prev.Date.AddDays(1) &&
-                    curr.StartTime < prev.StartTime)
-                {
-                    empFrag += 0.5;
-                }
-            }
-
-            double expectedHours = emp.GetEffectiveMaxWeeklyHours() * weeksFactor;
-            double ratio = periodHours / expectedHours;
-
-            loadRatios[i] = ratio;
-            weekendCounts[i] = weekendCount;
-            sumLoad += ratio;
-            sumWeekend += weekendCount;
-            totalFragmentationPenalty += empFrag;
-        }
-
-        double meanLoad = sumLoad / n;
-        double meanWeekend = sumWeekend / n;
-
-        double objective = 4.0 * totalFragmentationPenalty;
-        for (int i = 0; i < n; i++)
-        {
-            double diffLoad = loadRatios[i] - meanLoad;
-            double diffWeekend = weekendCounts[i] - meanWeekend;
-            objective += 100.0 * diffLoad * diffLoad + 8.0 * diffWeekend * diffWeekend;
-        }
-
-        return objective;
     }
 
     private static double GetShiftConstraintTightnessScore(ShiftType shift, DateOnly date)

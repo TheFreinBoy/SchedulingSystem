@@ -11,6 +11,7 @@ import {
 } from '@mui/material';
 import FactCheckRoundedIcon from '@mui/icons-material/FactCheckRounded';
 import CheckCircleOutlineRoundedIcon from '@mui/icons-material/CheckCircleOutlineRounded';
+import GroupAddRoundedIcon from '@mui/icons-material/GroupAddRounded';
 import WarningAmberRoundedIcon from '@mui/icons-material/WarningAmberRounded';
 import { dialogPaperSlotProps, primaryBtnSx } from '../../../theme/uiStyles';
 
@@ -46,6 +47,37 @@ function KpiCard({ label, value, color, subtitle }) {
             <Typography variant="caption" sx={{ color: '#989898' }}>
                 {subtitle}
             </Typography>
+        </Box>
+    );
+}
+
+/** Вакансії, які не закрити жодним розкладом: потрібні нові люди, а не інша розстановка. */
+function StaffShortages({ shortages }) {
+    return (
+        <Box
+            sx={{
+                p: 2,
+                borderRadius: '12px',
+                bgcolor: 'rgba(251, 191, 36, 0.08)',
+                border: '1px solid rgba(251, 191, 36, 0.25)',
+                display: 'flex',
+                gap: 1.5,
+            }}
+        >
+            <GroupAddRoundedIcon sx={{ color: '#FBBF24' }} />
+            <Box>
+                <Typography sx={{ fontWeight: 700, color: '#F3F3F3', mb: 0.5 }}>
+                    Наявних працівників не вистачить на всі зміни
+                </Typography>
+                {shortages.map((s) => (
+                    <Typography key={s.positionName} variant="body2" sx={{ color: '#989898' }}>
+                        <strong style={{ color: '#FBBF24' }}>
+                            {s.positionName}: бракує приблизно {s.additionalEmployees}
+                        </strong>
+                        {`. Потрібно змін: ${s.requiredShifts}, працівників зараз: ${s.employeesCount}, за своїми графіками вони закриють до ${s.capacityShifts}.`}
+                    </Typography>
+                ))}
+            </Box>
         </Box>
     );
 }
@@ -90,6 +122,8 @@ export default function ScheduleAuditDialog({ open, onClose, report, selectedPos
                         </Stack>
 
                         <Divider sx={{ borderColor: 'rgba(255, 255, 255, 0.08)' }} />
+
+                        {report.staffShortages.length > 0 && <StaffShortages shortages={report.staffShortages} />}
 
                         {report.violationsCount === 0 ? (
                             <Box

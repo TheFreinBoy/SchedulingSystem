@@ -46,6 +46,15 @@ public record ScheduleConflictDto(
     string RuleType,
     string Description);
 
+/// <summary>Нестача людей на посаді за період. AdditionalEmployees — приблизна оцінка.</summary>
+/// <param name="CapacityShifts">Скільки змін наявні працівники можуть відпрацювати за своїми графіками й нормами.</param>
+public record StaffShortageDto(
+    string PositionName,
+    int EmployeesCount,
+    int RequiredShifts,
+    int CapacityShifts,
+    int AdditionalEmployees);
+
 public record ScheduleAuditReportDto(
     DateOnly StartDate,
     DateOnly EndDate,
@@ -54,4 +63,5 @@ public record ScheduleAuditReportDto(
     double CoveragePercent,
     double AverageWorkloadPercent,
     int ViolationsCount,
-    IReadOnlyList<ScheduleConflictDto> Violations);
+    IReadOnlyList<ScheduleConflictDto> Violations,
+    IReadOnlyList<StaffShortageDto> StaffShortages);

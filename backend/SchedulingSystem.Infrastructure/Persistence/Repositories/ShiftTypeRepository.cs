@@ -22,6 +22,7 @@ public class ShiftTypeRepository(ApplicationDbContext context) : IShiftTypeRepos
     {
         return await context.ShiftTypes
             .AsNoTracking()
+            .Include(st => st.Position)
             .Include(st => st.StaffingNorms)
             .Include(st => st.StaffingExceptions)
             .ToListAsync(cancellationToken);

@@ -35,6 +35,22 @@ public class ScheduleApiTests(ApiFixture api) : ApiTestBase(api)
     }
 
     [Fact]
+    public async Task Shortage_covers_the_weekend_and_names_how_many_people_are_missing()
+    {
+        var (positionId, _, _) = await ArrangeAsync(employees: 4, staff: 4);
+        var sunday = Monday.AddDays(6);
+
+        var response = await ReadMessageAsync(await GenerateAsync(positionId, Monday, sunday));
+
+        Assert.Contains("Вакантних місць: 8.", response.Warning);
+        Assert.Matches("Бракує працівників: .+ — приблизно 2\\.", response.Warning);
+
+        var schedule = await GetScheduleAsync(positionId);
+        Assert.Equal(28, schedule.Count);
+        Assert.All(schedule.GroupBy(s => s.Date), day => Assert.InRange(day.Count(s => s.EmployeeId.HasValue), 2, 3));
+    }
+
+    [Fact]
     public async Task Rebuild_after_absence_saves_replacements()
     {
         var (positionId, employees, _) = await ArrangeAsync(employees: 3, staff: 2);
@@ -53,34 +69,35 @@ public class ScheduleApiTests(ApiFixture api) : ApiTestBase(api)
     [Fact]
     public async Task Rebuild_can_move_other_employees_without_breaking_the_unique_index()
     {
-        // Людей поступово меншає, тож частину вакансій можна закрити лише перестановкою інших працівників.
-        int positionId = await Api.CreatePositionAsync();
-        var employees = new List<int>();
-        for (int i = 0; i < 8; i++)
-            employees.Add(await Api.CreateEmployeeAsync(positionId));
-        foreach (var (code, start, end) in new[] { ("Р", "06:00:00", "14:00:00"), ("Д", "14:00:00", "22:00:00"), ("Н", "22:00:00", "06:00:00") })
+        var (positionId, employees, _) = await ArrangeAsync(employees: 3, staff: 0);
+        int morning = await CreateShiftAsync("Ранок", "06:00:00", "14:00:00");
+        int evening = await CreateShiftAsync("Вечір", "14:00:00", "22:00:00");
+        var tuesday = Monday.AddDays(1);
+
+        // Після вечірньої зміни в понеділок перший працівник не може вийти зранку у вівторок, лише ввечері.
+        await ReadMessageAsync(await AssignAsync(Monday, employees[0], evening));
+        await ReadMessageAsync(await GenerateAsync(positionId, tuesday, tuesday));
+        int onMorning = await GetAssignedAsync(morning);
+        int onEvening = await GetAssignedAsync(evening);
+        Assert.DoesNotContain(employees[0], new[] { onMorning, onEvening });
+
+        // Ранкове місце звільнилося: закрити його можна, лише перевівши туди того, хто мав вийти ввечері.
+        (await Client.DeleteAsync($"api/Employees/{onMorning}")).EnsureSuccessStatusCode();
+        var result = await ReadMessageAsync(await GenerateAsync(positionId, tuesday, tuesday, rebuild: true));
+
+        Assert.Contains("переставлено: 1.", result.Message);
+        Assert.Equal(onEvening, await GetAssignedAsync(morning));
+        Assert.Equal(employees[0], await GetAssignedAsync(evening));
+
+        async Task<int> CreateShiftAsync(string code, string start, string end)
         {
-            (await Client.PostAsJsonAsync("api/ShiftTypes", Fixture(positionId, code, start, end))).EnsureSuccessStatusCode();
+            var response = await Client.PostAsJsonAsync("api/ShiftTypes", ApiFixture.ShiftType(positionId, 1, code, start, end));
+            response.EnsureSuccessStatusCode();
+            return (await response.Content.ReadFromJsonAsync<IdOnly>())!.Id;
         }
 
-        var end4Weeks = Monday.AddDays(27);
-        await GenerateAsync(positionId, Monday, end4Weeks);
-
-        int relocated = 0;
-        foreach (int archived in employees.Take(3))
-        {
-            (await Client.DeleteAsync($"api/Employees/{archived}")).EnsureSuccessStatusCode();
-            var result = await ReadMessageAsync(await GenerateAsync(positionId, Monday, end4Weeks, rebuild: true));
-            relocated += int.Parse(result.Message!.Split("переставлено: ")[1].TrimEnd('.'));
-        }
-
-        Assert.True(relocated > 0, "Сценарій має містити хоча б одну перестановку.");
-        var schedule = await GetScheduleAsync(positionId);
-        Assert.Equal(28 * 3, schedule.Count);
-        Assert.DoesNotContain(schedule, s => s.EmployeeId.HasValue && employees.Take(3).Contains(s.EmployeeId.Value));
-
-        static object Fixture(int positionId, string code, string start, string end) =>
-            ApiFixture.ShiftType(positionId, 1, code, start, end);
+        async Task<int> GetAssignedAsync(int shiftTypeId) =>
+            (await GetScheduleAsync(positionId)).Single(s => s.Date == tuesday && s.ShiftTypeId == shiftTypeId).EmployeeId!.Value;
     }
 
     [Fact]
@@ -167,4 +184,6 @@ public class ScheduleApiTests(ApiFixture api) : ApiTestBase(api)
         Assert.Equal(new TimeOnly(8, 0), schedule.Single(s => s.Date == Monday).StartTime);
         Assert.Equal(new TimeOnly(10, 0), schedule.Single(s => s.Date == Monday.AddDays(1)).StartTime);
     }
+
+    private sealed record IdOnly(int Id);
 }

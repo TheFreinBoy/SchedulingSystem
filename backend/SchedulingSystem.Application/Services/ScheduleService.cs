@@ -223,7 +223,12 @@ public class ScheduleService(
             }
         }
 
-        return BuildGenerationResponse(result, request.Rebuild, scopeLabel);
+        var staffShortages = result.VacantCount > 0
+            ? (await validationService.AuditScheduleAsync(
+                startDate, request.EndDate, request.PositionId, cancellationToken)).StaffShortages
+            : [];
+
+        return BuildGenerationResponse(result, staffShortages, request.Rebuild, scopeLabel);
     }
 
     /// <summary>
@@ -274,6 +279,7 @@ public class ScheduleService(
 
     private static ActionMessageResponse BuildGenerationResponse(
         ScheduleGenerationResult result,
+        IReadOnlyList<StaffShortageDto> staffShortages,
         bool rebuild,
         string scopeLabel)
     {
@@ -286,6 +292,12 @@ public class ScheduleService(
 
         if (result.VacantCount > 0)
             warnings.Add($"Вакантних місць: {result.VacantCount}.");
+
+        if (staffShortages.Count > 0)
+        {
+            var needs = staffShortages.Select(s => $"{s.PositionName} — приблизно {s.AdditionalEmployees}");
+            warnings.Add($"Бракує працівників: {string.Join(", ", needs)}.");
+        }
 
         if (result.ManualConflictsCount > 0)
             warnings.Add($"Ручних змін із порушеннями: {result.ManualConflictsCount}, їх потрібно виправити самостійно.");

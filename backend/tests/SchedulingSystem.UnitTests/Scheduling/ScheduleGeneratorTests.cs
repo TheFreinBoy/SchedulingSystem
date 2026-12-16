@@ -111,6 +111,124 @@ public class ScheduleGeneratorTests
         Assert.True(weekends.Max() - weekends.Min() <= 2, $"Змін у вихідні: {weekends.Min()}–{weekends.Max()}.");
     }
 
+    // --- Нестача людей
+
+    private static List<int> DailyCoverage(InMemorySchedule store) =>
+        Enumerable.Range(0, 28).Select(i => store.Assigned.Count(a => a.Date == Start.AddDays(i))).ToList();
+
+    private static List<DateOnly> WorkedDates(InMemorySchedule store, int employeeId) =>
+        store.Assigned.Where(a => a.EmployeeId == employeeId).Select(a => a.Date).Order().ToList();
+
+    [Theory]
+    [InlineData(4, 4)]
+    [InlineData(2, 2)]
+    [InlineData(15, 15)]
+    public async Task Shortage_is_shared_between_weekdays_and_weekends(int employees, int required)
+    {
+        var store = Store(employees, 5, 2, 40, Build.ShiftType(1, staff: required));
+
+        await store.GenerateAsync(Start, End);
+
+        var coverage = DailyCoverage(store);
+        Assert.True(coverage.Max() - coverage.Min() <= 1, string.Join(",", coverage));
+        // Рівномірність не коштує жодної зміни: кожен відпрацьовує свої 5 днів на тиждень.
+        Assert.Equal(employees * 20, coverage.Sum());
+        await AssertNoRuleViolationsAsync(store);
+    }
+
+    [Fact]
+    public async Task Shortage_is_shared_evenly_when_everybody_had_the_same_days_off_before()
+    {
+        // Два попередні тижні всі працювали з понеділка до п'ятниці, а період починається з середи.
+        var shift = Build.ShiftType(1, staff: 4);
+        var store = Store(4, 5, 2, 40, shift);
+        for (int day = -14; day < 2; day++)
+        {
+            if (Start.AddDays(day).DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+                continue;
+            for (int id = 1; id <= 4; id++)
+                store.Assignments.Add(Build.Assignment(Start.AddDays(day), shift, id));
+        }
+
+        await store.GenerateAsync(Start.AddDays(2), End);
+
+        // Перший тиждень ще залежить від минулого, далі нестача має бути рівною.
+        var coverage = DailyCoverage(store).Skip(7).ToList();
+        Assert.All(coverage, c => Assert.InRange(c, 2, 4));
+        Assert.True(coverage.Count(c => c == 4) <= 4, string.Join(",", coverage));
+        Assert.Equal(60, coverage.Sum());
+        await AssertNoRuleViolationsAsync(store);
+    }
+
+    [Fact]
+    public async Task Shortage_is_shared_between_shifts_of_the_same_day()
+    {
+        var store = Store(
+            7, 5, 2, 40,
+            Build.ShiftType(1, "06:00", "14:00", staff: 2),
+            Build.ShiftType(2, "14:00", "22:00", staff: 2),
+            Build.ShiftType(3, "22:00", "06:00", staff: 2));
+
+        await store.GenerateAsync(Start, End);
+
+        for (var date = Start; date <= End; date = date.AddDays(1))
+        {
+            foreach (var shift in store.ShiftTypes)
+                Assert.Contains(store.Assigned, a => a.Date == date && a.ShiftTypeId == shift.Id);
+        }
+
+        Assert.Equal(140, store.Assigned.Count());
+        await AssertNoRuleViolationsAsync(store);
+    }
+
+    [Fact]
+    public async Task Shortage_neither_splits_most_days_off_nor_gives_all_weekends_to_the_same_people()
+    {
+        var store = Store(4, 5, 2, 40, Build.ShiftType(1, staff: 4));
+
+        await store.GenerateAsync(Start, End);
+
+        var dates = store.Employees.Select(e => WorkedDates(store, e.Id)).ToList();
+        int singleDaysOff = dates.Sum(d => d.Zip(d.Skip(1)).Count(p => p.Second.DayNumber - p.First.DayNumber == 2));
+        var weekends = dates.Select(d => d.Count(x => x.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)).ToList();
+
+        Assert.True(singleDaysOff <= 6, $"Поодиноких вихідних: {singleDaysOff} із 16 тижнів.");
+        Assert.True(weekends.Max() < 8 && weekends.Min() > 0, $"Змін у вихідні: {string.Join(",", weekends)}.");
+    }
+
+    [Fact]
+    public async Task Leveling_moves_only_new_shifts()
+    {
+        var shift = Build.ShiftType(1, staff: 4);
+        var store = Store(4, 5, 2, 40, shift);
+        var existing = new List<ShiftAssignment>();
+        for (int id = 1; id <= 4; id++)
+        {
+            for (int day = 0; day < 5; day++)
+                existing.Add(Build.Assignment(Start.AddDays(day), shift, id));
+        }
+        store.Assignments.AddRange(existing);
+        var before = existing.Select(a => (a.Date, a.EmployeeId)).ToList();
+
+        foreach (bool rebuild in new[] { false, true })
+            await store.GenerateAsync(Start, End, rebuild);
+
+        Assert.Equal(before, existing.Select(a => (a.Date, a.EmployeeId)));
+        Assert.All(existing, a => Assert.Contains(a, store.Assignments));
+    }
+
+    [Fact]
+    public async Task Rebuild_after_shortage_changes_nothing()
+    {
+        var store = Store(4, 5, 2, 40, Build.ShiftType(1, staff: 4));
+        await store.GenerateAsync(Start, End);
+        var before = store.Assignments.ToList();
+
+        await store.GenerateAsync(Start, End, rebuild: true);
+
+        Assert.Equal(before, store.Assignments);
+    }
+
     [Fact]
     public async Task Same_input_gives_the_same_schedule()
     {
