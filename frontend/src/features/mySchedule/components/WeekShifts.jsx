@@ -1,31 +1,44 @@
 import { Box, Paper, Typography } from '@mui/material';
+import DayTrack from '../../../components/ui/DayTrack';
 import { formatDayLabel, formatPeriod } from '../../../utils/dateUtils';
+import { condensedFont } from '../../../theme/uiStyles';
+import { getDayHour } from '../../../utils/dayTime';
 import { formatTimeDisplay } from '../../../utils/formatters';
 
-function ShiftRow({ shift, isToday }) {
+const ROW_DELAY_MS = 60;
+
+function ShiftRow({ shift, isToday, order }) {
     return (
         <Box
             sx={{
-                display: 'flex',
+                display: 'grid',
+                gridTemplateColumns: { xs: '1fr auto', md: '170px 110px minmax(120px, 1fr) minmax(110px, auto) 60px' },
                 alignItems: 'center',
-                gap: 2,
+                columnGap: 2.5,
+                rowGap: 0.8,
                 px: 2.5,
-                py: 1.4,
-                borderTop: '1px solid rgba(255, 255, 255, 0.05)',
-                opacity: shift.isFinished ? 0.5 : 1,
-                boxShadow: isToday ? 'inset 3px 0 0 #B4F82C' : 'none',
+                py: 1.5,
+                borderTop: '1px solid var(--line)',
+                bgcolor: isToday ? 'var(--today)' : 'transparent',
+                opacity: shift.isFinished ? 0.6 : 1,
             }}
         >
-            <Typography sx={{ width: { xs: 120, sm: 170 }, fontWeight: 600, fontSize: '0.95rem' }}>
-                {formatDayLabel(shift.date)}
-            </Typography>
-            <Typography sx={{ fontWeight: 700, fontSize: '0.95rem', whiteSpace: 'nowrap' }}>
+            <Typography sx={{ fontWeight: 500 }}>{formatDayLabel(shift.date)}</Typography>
+            <Typography sx={{ fontFamily: condensedFont, fontWeight: 600, fontSize: '1.3rem', whiteSpace: 'nowrap' }}>
                 {formatTimeDisplay(shift.startTime)}–{formatTimeDisplay(shift.endTime)}
             </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ flexGrow: 1 }}>
+            <Box sx={{ gridColumn: { xs: '1 / -1', md: 'auto' } }}>
+                <DayTrack
+                    startTime={shift.startTime}
+                    endTime={shift.endTime}
+                    nowHour={isToday ? getDayHour(new Date()) : null}
+                    delay={order * ROW_DELAY_MS}
+                />
+            </Box>
+            <Typography variant="body2" color="text.secondary">
                 {shift.shiftTypeName}
             </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>
+            <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
                 {shift.hours} год
             </Typography>
         </Box>
@@ -36,20 +49,19 @@ export default function WeekShifts({ week, today, maxHours }) {
     const isCurrent = week.startDate <= today && today <= week.endDate;
 
     return (
-        <Paper elevation={0} sx={{ borderRadius: '16px', overflow: 'hidden', mb: 2 }}>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, px: 2.5, py: 1.6 }}>
-                <Typography sx={{ fontWeight: 700 }}>
+        <Paper elevation={0} component="section" sx={{ overflow: 'hidden', mb: 2 }}>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 2, px: 2.5, py: 1.6 }}>
+                <Typography variant="h6" component="h2">
                     {isCurrent ? 'Цей тиждень' : formatPeriod(week.startDate, week.endDate)}
                 </Typography>
                 <Typography
-                    variant="body2"
-                    sx={{ fontWeight: 700, color: week.hours > maxHours ? '#FBBF24' : '#B4F82C', whiteSpace: 'nowrap' }}
+                    sx={{ color: week.hours > maxHours ? 'var(--danger)' : 'var(--muted)', whiteSpace: 'nowrap' }}
                 >
                     {week.hours} із {maxHours} год
                 </Typography>
             </Box>
-            {week.shifts.map((shift) => (
-                <ShiftRow key={shift.id} shift={shift} isToday={shift.date === today} />
+            {week.shifts.map((shift, index) => (
+                <ShiftRow key={shift.id} shift={shift} isToday={shift.date === today} order={index} />
             ))}
         </Paper>
     );

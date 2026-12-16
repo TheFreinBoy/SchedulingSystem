@@ -32,7 +32,7 @@ export default function ChangePasswordPage() {
             submitText="Зберегти пароль"
             onSubmit={handleSubmit}
             footer={
-                <Button onClick={isForced ? logout : () => navigate(-1)} sx={{ color: '#989898' }}>
+                <Button onClick={isForced ? logout : () => navigate(-1)} sx={{ color: 'var(--muted)' }}>
                     {isForced ? 'Вийти' : 'Скасувати'}
                 </Button>
             }

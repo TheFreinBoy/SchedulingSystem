@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { Box, Button, Checkbox, CircularProgress, FormControlLabel } from '@mui/material';
+import { Box, Button, Checkbox, FormControlLabel } from '@mui/material';
 import UnfoldMoreRoundedIcon from '@mui/icons-material/UnfoldMoreRounded';
 import UnfoldLessRoundedIcon from '@mui/icons-material/UnfoldLessRounded';
 import { useAuth } from '../auth/context/AuthContext';
-import { primaryBtnSx } from '../../theme/uiStyles';
+import { primaryBtnSx, quietBtnSx } from '../../theme/uiStyles';
 import { getTodayStr, getPlusDaysStr } from '../../utils/dateUtils';
 import PageHeader from '../../components/ui/PageHeader';
 import PositionFilterBar from '../../components/ui/PositionFilterBar';
 import ConfirmDialog from '../../components/ui/ConfirmDialog';
+import PageLoader from '../../components/ui/PageLoader';
 import ToastNotification from '../../components/ui/ToastNotification';
 import { useToast } from '../../hooks/useToast';
 import { useSchedule } from './hooks/useSchedule';
@@ -25,6 +26,7 @@ export default function SchedulePage() {
         shiftTypes,
         positionColorMap,
         filteredEvents,
+        freshIds,
         positionCounts,
         selectedPositionId,
         setSelectedPositionId,
@@ -246,12 +248,9 @@ export default function SchedulePage() {
     return (
         <Box sx={{ pb: 4 }}>
             <PageHeader
+                isWorking={generating}
                 title="Графік роботи"
-                subtitle={
-                    isAdmin
-                        ? 'Натисніть на день для призначення, перетягніть зміну для переносу або натисніть на неї для редагування'
-                        : 'Опублікований графік. Ваші зміни виділено рамкою'
-                }
+                subtitle={isAdmin ? null : 'Опублікований графік. Ваші зміни виділено кольором'}
             />
 
             {isAdmin && (
@@ -288,18 +287,7 @@ export default function SchedulePage() {
                             size="small"
                             startIcon={expandAllInOverview ? <UnfoldLessRoundedIcon /> : <UnfoldMoreRoundedIcon />}
                             onClick={() => setExpandAllInOverview((prev) => !prev)}
-                            sx={{
-                                color: expandAllInOverview ? '#B4F82C' : '#989898',
-                                bgcolor: '#1D1A1A',
-                                border: '1px solid rgba(255, 255, 255, 0.08)',
-                                borderRadius: '8px',
-                                px: 1.5,
-                                py: 0.5,
-                                fontWeight: 600,
-                                whiteSpace: 'nowrap',
-                                alignSelf: { xs: 'flex-start', lg: 'center' },
-                                '&:hover': { bgcolor: 'rgba(255, 255, 255, 0.08)', color: '#F3F3F3' },
-                            }}
+                            sx={{ ...quietBtnSx, px: 1.5, py: 0.3, whiteSpace: 'nowrap', alignSelf: { xs: 'flex-start', lg: 'center' } }}
                         >
                             {expandAllInOverview ? 'Згорнути (до 4)' : 'Показати всіх у дні'}
                         </Button>
@@ -308,12 +296,12 @@ export default function SchedulePage() {
             />
 
             {loading ? (
-                <Box sx={{ display: 'flex', justifyContent: 'center', mt: 8 }}>
-                    <CircularProgress color="primary" />
-                </Box>
+                <PageLoader />
             ) : (
                 <ScheduleCalendar
                     events={filteredEvents}
+                    freshIds={freshIds}
+                    isWorking={generating}
                     isAdmin={isAdmin}
                     showPositionName={selectedPositionId === 'all'}
                     positionColorMap={positionColorMap}
@@ -342,9 +330,9 @@ export default function SchedulePage() {
                         onConfirm={handleQuickDeleteConfirm}
                         onClose={() => setQuickDeleteTarget(null)}
                     >
-                        Видалити зміну <strong style={{ color: '#F3F3F3' }}>{quickDeleteTarget?.shiftType}</strong> для{' '}
-                        <strong style={{ color: '#F3F3F3' }}>{quickDeleteTarget?.title}</strong> на{' '}
-                        <strong style={{ color: '#F3F3F3' }}>{quickDeleteTarget?.date}</strong>?
+                        Видалити зміну <strong style={{ color: 'var(--ink)' }}>{quickDeleteTarget?.shiftType}</strong> для{' '}
+                        <strong style={{ color: 'var(--ink)' }}>{quickDeleteTarget?.title}</strong> на{' '}
+                        <strong style={{ color: 'var(--ink)' }}>{quickDeleteTarget?.date}</strong>?
                     </ConfirmDialog>
 
                     <ConfirmDialog
@@ -357,8 +345,8 @@ export default function SchedulePage() {
                     >
                         Система звільнить згенеровані зміни, які порушують правила або перевищують потребу, і знайде їм
                         заміну. За потреби переставить інших працівників. Ручні призначення та минулі дні не
-                        зміняться. Період: <strong style={{ color: '#F3F3F3' }}>{genRange.startDate}</strong> –{' '}
-                        <strong style={{ color: '#F3F3F3' }}>{genRange.endDate}</strong>
+                        зміняться. Період: <strong style={{ color: 'var(--ink)' }}>{genRange.startDate}</strong> –{' '}
+                        <strong style={{ color: 'var(--ink)' }}>{genRange.endDate}</strong>
                         {selectedPosition ? `, посада: ${selectedPosition.name}` : ''}.
                     </ConfirmDialog>
 
@@ -371,8 +359,8 @@ export default function SchedulePage() {
                         onClose={() => setConfirmPublishDialog(false)}
                     >
                         Працівники побачать поточну версію графіка замість попередньої. Період:{' '}
-                        <strong style={{ color: '#F3F3F3' }}>{genRange.startDate}</strong> –{' '}
-                        <strong style={{ color: '#F3F3F3' }}>{genRange.endDate}</strong>
+                        <strong style={{ color: 'var(--ink)' }}>{genRange.startDate}</strong> –{' '}
+                        <strong style={{ color: 'var(--ink)' }}>{genRange.endDate}</strong>
                         {selectedPosition ? `, посада: ${selectedPosition.name}` : ''}.
                     </ConfirmDialog>
 
@@ -389,7 +377,7 @@ export default function SchedulePage() {
                                     <Checkbox
                                         checked={clearManualToo}
                                         onChange={(e) => setClearManualToo(e.target.checked)}
-                                        sx={{ color: '#989898', '&.Mui-checked': { color: '#F87171' } }}
+                                        sx={{ color: 'var(--muted)', '&.Mui-checked': { color: 'var(--danger)' } }}
                                     />
                                 }
                                 label="Видалити й ручні призначення"
@@ -398,15 +386,15 @@ export default function SchedulePage() {
                     >
                         {selectedPosition ? (
                             <>
-                                Згенеровані та вакантні зміни для посади <strong style={{ color: '#F3F3F3' }}>{selectedPosition.name}</strong> з{' '}
-                                <strong style={{ color: '#F3F3F3' }}>{genRange.startDate}</strong> по{' '}
-                                <strong style={{ color: '#F3F3F3' }}>{genRange.endDate}</strong> будуть видалені.
+                                Згенеровані та вакантні зміни для посади <strong style={{ color: 'var(--ink)' }}>{selectedPosition.name}</strong> з{' '}
+                                <strong style={{ color: 'var(--ink)' }}>{genRange.startDate}</strong> по{' '}
+                                <strong style={{ color: 'var(--ink)' }}>{genRange.endDate}</strong> будуть видалені.
                             </>
                         ) : (
                             <>
                                 Згенеровані та вакантні зміни (для всіх посад) з{' '}
-                                <strong style={{ color: '#F3F3F3' }}>{genRange.startDate}</strong> по{' '}
-                                <strong style={{ color: '#F3F3F3' }}>{genRange.endDate}</strong> будуть видалені.
+                                <strong style={{ color: 'var(--ink)' }}>{genRange.startDate}</strong> по{' '}
+                                <strong style={{ color: 'var(--ink)' }}>{genRange.endDate}</strong> будуть видалені.
                             </>
                         )}{' '}
                         Цю дію неможливо скасувати.

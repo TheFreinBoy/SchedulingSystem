@@ -1,9 +1,12 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { scheduleApi } from '../api/scheduleApi';
 import { positionsApi } from '../../positions/api/positionsApi';
 import { shiftTypesApi } from '../../shiftTypes/api/shiftTypesApi';
 import { employeesApi } from '../../employees/api/employeesApi';
 import { buildPositionColorMap } from '../../../theme/uiStyles';
+
+const FRESH_HIGHLIGHT_MS = 1500;
+const NO_IDS = new Set();
 
 /** Адміністратор працює з чернеткою графіка, працівник бачить лише опубліковану версію. */
 async function loadScheduleData(isAdmin) {
@@ -24,6 +27,9 @@ async function loadScheduleData(isAdmin) {
 
 export function useSchedule(isAdmin, ownEmployeeId = null) {
     const [rawAssignments, setRawAssignments] = useState([]);
+    // Зміни, яких не було до останнього оновлення: календар показує їх появу.
+    const [freshIds, setFreshIds] = useState(NO_IDS);
+    const knownIdsRef = useRef(NO_IDS);
     const [positions, setPositions] = useState([]);
     const [employees, setEmployees] = useState([]);
     const [shiftTypes, setShiftTypes] = useState([]);
@@ -39,6 +45,9 @@ export function useSchedule(isAdmin, ownEmployeeId = null) {
     const [saving, setSaving] = useState(false);
 
     const applyData = useCallback(({ assignments, positionList, shiftTypeList, employeeList, status }) => {
+        const ids = assignments.map((shift) => String(shift.id));
+        setFreshIds(new Set(ids.filter((id) => !knownIdsRef.current.has(id))));
+        knownIdsRef.current = new Set(ids);
         setRawAssignments(assignments);
         setPositions(positionList);
         setShiftTypes(shiftTypeList);
@@ -68,6 +77,12 @@ export function useSchedule(isAdmin, ownEmployeeId = null) {
         };
     }, [applyData, isAdmin]);
 
+    useEffect(() => {
+        if (freshIds.size === 0) return undefined;
+        const timer = setTimeout(() => setFreshIds(NO_IDS), FRESH_HIGHLIGHT_MS);
+        return () => clearTimeout(timer);
+    }, [freshIds]);
+
     const positionColorMap = useMemo(() => buildPositionColorMap(positions), [positions]);
 
     const shiftTypeMap = useMemo(() => {
@@ -90,6 +105,8 @@ export function useSchedule(isAdmin, ownEmployeeId = null) {
                 extendedProps: {
                     shiftType: shift.shiftTypeName,
                     shiftTypeShortCode: shift.shiftTypeShortCode,
+                    startTime: shift.startTime,
+                    endTime: shift.endTime,
                     isUnassigned,
                     employeeId: shift.employeeId ?? '',
                     shiftTypeId: shift.shiftTypeId,
@@ -230,6 +247,7 @@ export function useSchedule(isAdmin, ownEmployeeId = null) {
         shiftTypes,
         positionColorMap,
         filteredEvents,
+        freshIds,
         positionCounts,
         selectedPositionId,
         setSelectedPositionId,

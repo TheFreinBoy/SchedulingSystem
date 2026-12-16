@@ -11,6 +11,7 @@ import {
 import { POSITION_PALETTE, tableHeadCellSx, clickableTableRowSx } from '../../../theme/uiStyles';
 import { calculateInclusiveDays, formatPeriod } from '../../../utils/dateUtils';
 import PositionBadge from '../../../components/ui/PositionBadge';
+import Tag from '../../../components/ui/Tag';
 import AbsenceStatusBadge from './AbsenceStatusBadge';
 
 export default function AvailabilitiesTable({
@@ -21,9 +22,9 @@ export default function AvailabilitiesTable({
     onSelect,
 }) {
     return (
-        <TableContainer component={Paper} elevation={0} sx={{ borderRadius: '16px', overflow: 'hidden' }}>
+        <TableContainer component={Paper} elevation={0} >
             <Table>
-                <TableHead sx={{ bgcolor: '#1D1A1A' }}>
+                <TableHead>
                     <TableRow>
                         {showEmployee && (
                             <>
@@ -40,7 +41,7 @@ export default function AvailabilitiesTable({
                 <TableBody>
                     {items.length === 0 ? (
                         <TableRow>
-                            <TableCell colSpan={showEmployee ? 6 : 4} align="center" sx={{ py: 5, color: '#989898', borderBottom: 'none' }}>
+                            <TableCell colSpan={showEmployee ? 6 : 4} align="center" sx={{ py: 5, color: 'var(--muted)', borderBottom: 'none' }}>
                                 Записів про відпустки або відсутність поки немає
                             </TableCell>
                         </TableRow>
@@ -58,7 +59,7 @@ export default function AvailabilitiesTable({
                                 >
                                     {showEmployee && (
                                         <>
-                                            <TableCell sx={{ fontWeight: 600, color: '#F3F3F3' }}>
+                                            <TableCell sx={{ fontWeight: 600, color: 'var(--ink)' }}>
                                                 {item.employeeFullName}
                                             </TableCell>
                                             <TableCell>
@@ -66,44 +67,16 @@ export default function AvailabilitiesTable({
                                             </TableCell>
                                         </>
                                     )}
-                                    <TableCell sx={{ fontWeight: 600, color: '#F3F3F3' }}>
+                                    <TableCell sx={{ fontWeight: 600, color: 'var(--ink)' }}>
                                         {formatPeriod(item.startDate, item.endDate)}
                                     </TableCell>
                                     <TableCell align="center">
-                                        <Box
-                                            component="span"
-                                            sx={{
-                                                display: 'inline-block',
-                                                px: 1.5,
-                                                py: 0.65,
-                                                borderRadius: '4px',
-                                                bgcolor: 'rgba(180, 248, 44, 0.12)',
-                                                color: '#B4F82C',
-                                                fontSize: '0.82rem',
-                                                fontWeight: 700,
-                                            }}
-                                        >
-                                            {days} дн.
-                                        </Box>
+                                        <Tag>{days} дн.</Tag>
                                     </TableCell>
                                     <TableCell>
-                                        <Box
-                                            component="span"
-                                            sx={{
-                                                display: 'inline-block',
-                                                px: 1.5,
-                                                py: 0.65,
-                                                borderRadius: '4px',
-                                                bgcolor: 'rgba(248, 113, 113, 0.14)',
-                                                color: '#F87171',
-                                                fontSize: '0.82rem',
-                                                fontWeight: 700,
-                                            }}
-                                        >
-                                            {item.absenceTypeName}
-                                        </Box>
+                                        <Tag color="var(--danger)">{item.absenceTypeName}</Tag>
                                         {item.comment && (
-                                            <Box sx={{ mt: 0.6, color: '#989898', fontSize: '0.82rem' }}>
+                                            <Box sx={{ mt: 0.6, color: 'var(--muted)', fontSize: '0.82rem' }}>
                                                 {item.comment}
                                             </Box>
                                         )}
@@ -111,7 +84,7 @@ export default function AvailabilitiesTable({
                                     <TableCell>
                                         <AbsenceStatusBadge status={item.status} />
                                         {item.reviewComment && (
-                                            <Box sx={{ mt: 0.6, color: '#989898', fontSize: '0.82rem' }}>
+                                            <Box sx={{ mt: 0.6, color: 'var(--muted)', fontSize: '0.82rem' }}>
                                                 {item.reviewComment}
                                             </Box>
                                         )}

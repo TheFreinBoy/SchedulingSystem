@@ -31,6 +31,13 @@ export const formatDayLabel = (dateStr) =>
 export const formatDateTime = (isoStr) =>
     new Date(isoStr).toLocaleString('uk-UA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
+/** «14:05» */
+export const formatClock = (date) => date.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' });
+
+/** «середа, 16 грудня» */
+export const formatFullDate = (date) =>
+    date.toLocaleDateString('uk-UA', { weekday: 'long', day: 'numeric', month: 'long' });
+
 export function calculateInclusiveDays(startStr, endStr) {
     if (!startStr || !endStr) return 1;
     const start = new Date(`${startStr}T00:00:00`);

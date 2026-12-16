@@ -5,7 +5,7 @@ import ConfirmDialog from '../../components/ui/ConfirmDialog';
 import PageHeader from '../../components/ui/PageHeader';
 import ToastNotification from '../../components/ui/ToastNotification';
 import { useToast } from '../../hooks/useToast';
-import { primaryBtnSx } from '../../theme/uiStyles';
+import { primaryBtnSx, quietBtnSx } from '../../theme/uiStyles';
 import { formatDayLabel } from '../../utils/dateUtils';
 import { formatTimeDisplay } from '../../utils/formatters';
 import { openShiftsApi } from './api/openShiftsApi';
@@ -22,8 +22,8 @@ const AVAILABILITY = {
 };
 
 const NOTE_COLORS = {
-    [AVAILABILITY.NEEDS_APPROVAL]: '#FBBF24',
-    [AVAILABILITY.REJECTED]: '#F87171',
+    [AVAILABILITY.NEEDS_APPROVAL]: 'var(--warn)',
+    [AVAILABILITY.REJECTED]: 'var(--danger)',
 };
 
 const getSlotKey = (shift) => `${shift.date}-${shift.shiftTypeId}-${shift.startTime}-${shift.endTime}`;
@@ -49,7 +49,7 @@ function ShiftAction({ shift, saving, onTake, onCancel }) {
                     variant="outlined"
                     disabled={saving}
                     onClick={onTake}
-                    sx={{ borderColor: 'rgba(251, 191, 36, 0.45)', color: '#FBBF24', fontWeight: 700, borderRadius: '10px' }}
+                    sx={{ ...quietBtnSx, px: 2.5 }}
                 >
                     Надіслати запит
                 </Button>
@@ -57,10 +57,10 @@ function ShiftAction({ shift, saving, onTake, onCancel }) {
         case AVAILABILITY.REQUESTED:
             return (
                 <>
-                    <Typography variant="body2" sx={{ color: '#FBBF24', fontWeight: 700 }}>
+                    <Typography variant="body2" sx={{ color: 'var(--warn)', fontWeight: 700 }}>
                         Очікує рішення
                     </Typography>
-                    <Button disabled={saving} onClick={onCancel} sx={{ color: '#989898' }}>
+                    <Button disabled={saving} onClick={onCancel} sx={{ color: 'var(--muted)' }}>
                         Відкликати
                     </Button>
                 </>
@@ -142,7 +142,7 @@ export default function EmployeeOpenShifts() {
             >
                 {selected && (
                     <>
-                        <strong style={{ color: '#F3F3F3' }}>
+                        <strong style={{ color: 'var(--ink)' }}>
                             {formatDayLabel(selected.date)}, {formatTimeDisplay(selected.startTime)}–
                             {formatTimeDisplay(selected.endTime)}
                         </strong>

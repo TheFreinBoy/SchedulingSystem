@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { Alert, Box, Button, Chip, CircularProgress, TextField, MenuItem, Stack } from '@mui/material';
+import { Alert, Box, Button, TextField, MenuItem, Stack } from '@mui/material';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import { useLocation } from 'react-router-dom';
 import { inputSx, primaryBtnSx } from '../../theme/uiStyles';
 import { getTodayStr } from '../../utils/dateUtils';
 import { formatEmployeeFullName } from '../../utils/formatters';
+import FilterChip from '../../components/ui/FilterChip';
 import PageHeader from '../../components/ui/PageHeader';
+import PageLoader from '../../components/ui/PageLoader';
 import CrudFormDialog from '../../components/ui/CrudFormDialog';
 import ToastNotification from '../../components/ui/ToastNotification';
 import { useToast } from '../../hooks/useToast';
@@ -179,8 +181,8 @@ export default function AvailabilitiesPage() {
                             <TextField
                                 select
                                 size="small"
-                                label="Фільтр за працівником"
                                 value={selectedEmployeeFilter}
+                                slotProps={{ select: { SelectDisplayProps: { 'aria-label': 'Фільтр за працівником' } } }}
                                 onChange={(e) => setSelectedEmployeeFilter(e.target.value)}
                                 sx={{ ...inputSx, minWidth: 230 }}
                             >
@@ -211,29 +213,22 @@ export default function AvailabilitiesPage() {
             {isAdmin && pendingCount > 0 && (
                 <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
                     {[
-                        { value: false, label: `Усі (${availabilities.length})` },
-                        { value: true, label: `Очікують рішення (${pendingCount})` },
-                    ].map(({ value, label }) => (
-                        <Chip
+                        { value: false, label: 'Усі', count: availabilities.length },
+                        { value: true, label: 'Очікують рішення', count: pendingCount },
+                    ].map(({ value, label, count }) => (
+                        <FilterChip
                             key={label}
                             label={label}
+                            count={count}
+                            isSelected={onlyPending === value}
                             onClick={() => setOnlyPending(value)}
-                            sx={{
-                                fontWeight: 700,
-                                borderRadius: '8px',
-                                bgcolor: onlyPending === value ? '#B4F82C' : '#222222',
-                                color: onlyPending === value ? '#181515' : '#989898',
-                                '&:hover': { bgcolor: onlyPending === value ? '#a3e61e' : 'rgba(255, 255, 255, 0.08)' },
-                            }}
                         />
                     ))}
                 </Stack>
             )}
 
             {loading ? (
-                <Box sx={{ display: 'flex', justifyContent: 'center', mt: 6 }}>
-                    <CircularProgress color="primary" />
-                </Box>
+                <PageLoader />
             ) : (
                 <AvailabilitiesTable
                     showEmployee={isAdmin}
@@ -256,7 +251,7 @@ export default function AvailabilitiesPage() {
                 onDelete={handleDelete}
             >
                 {editingItem?.status === ABSENCE_STATUSES.REJECTED && (
-                    <Alert severity="warning" sx={{ borderRadius: '10px' }}>
+                    <Alert severity="warning" >
                         Запит відхилено{editingItem.reviewComment ? `: ${editingItem.reviewComment}` : ''}. Змініть його та
                         надішліть ще раз.
                     </Alert>

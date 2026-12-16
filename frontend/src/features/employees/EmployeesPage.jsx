@@ -2,7 +2,6 @@ import { useState } from 'react';
 import {
     Box,
     Button,
-    CircularProgress,
     TextField,
     MenuItem,
     Stack,
@@ -12,6 +11,7 @@ import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
 import { inputSx, primaryBtnSx } from '../../theme/uiStyles';
 import PageHeader from '../../components/ui/PageHeader';
+import PageLoader from '../../components/ui/PageLoader';
 import PositionFilterBar from '../../components/ui/PositionFilterBar';
 import CrudFormDialog from '../../components/ui/CrudFormDialog';
 import ToastNotification from '../../components/ui/ToastNotification';
@@ -187,7 +187,7 @@ export default function EmployeesPage() {
                                 input: {
                                     startAdornment: (
                                         <InputAdornment position="start">
-                                            <SearchRoundedIcon sx={{ color: '#989898', fontSize: 19 }} />
+                                            <SearchRoundedIcon sx={{ color: 'var(--muted)', fontSize: 19 }} />
                                         </InputAdornment>
                                     ),
                                 },
@@ -211,9 +211,7 @@ export default function EmployeesPage() {
             />
 
             {loading ? (
-                <Box sx={{ display: 'flex', justifyContent: 'center', mt: 6 }}>
-                    <CircularProgress color="primary" />
-                </Box>
+                <PageLoader />
             ) : (
                 <EmployeesTable
                     employees={filteredEmployees}

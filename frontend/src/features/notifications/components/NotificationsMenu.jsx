@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Badge, Box, IconButton, Menu, MenuItem, Typography } from '@mui/material';
 import NotificationsNoneRoundedIcon from '@mui/icons-material/NotificationsNoneRounded';
 import { useNavigate } from 'react-router-dom';
+import { menuPaperSx } from '../../../theme/uiStyles';
 import { formatDateTime } from '../../../utils/dateUtils';
 import { useNotifications } from '../hooks/useNotifications';
 
@@ -35,12 +36,12 @@ export default function NotificationsMenu() {
             <IconButton
                 onClick={handleOpen}
                 aria-label={unreadCount > 0 ? `Сповіщення, непрочитаних: ${unreadCount}` : 'Сповіщення'}
-                sx={{ color: '#F3F3F3' }}
+                sx={{ color: 'inherit' }}
             >
                 <Badge
                     badgeContent={unreadCount}
                     max={99}
-                    sx={{ '& .MuiBadge-badge': { bgcolor: '#B4F82C', color: '#181515', fontWeight: 700 } }}
+                    sx={{ '& .MuiBadge-badge': { bgcolor: 'var(--yellow)', color: 'var(--black)', fontWeight: 700 } }}
                 >
                     <NotificationsNoneRoundedIcon />
                 </Badge>
@@ -50,16 +51,8 @@ export default function NotificationsMenu() {
                 anchorEl={anchor}
                 open={Boolean(anchor)}
                 onClose={() => setAnchor(null)}
-                sx={{
-                    mt: 1,
-                    '& .MuiPaper-root': {
-                        bgcolor: '#222222',
-                        borderRadius: '12px',
-                        border: '1px solid rgba(255, 255, 255, 0.08)',
-                        width: 380,
-                        maxWidth: 'calc(100vw - 32px)',
-                        maxHeight: 460,
-                    },
+                slotProps={{
+                    paper: { sx: { ...menuPaperSx, width: 380, maxWidth: 'calc(100vw - 32px)', maxHeight: 460 } },
                 }}
             >
                 {items.length === 0 ? (
@@ -76,9 +69,9 @@ export default function NotificationsMenu() {
                                     mt: 0.8,
                                     width: 8,
                                     height: 8,
+                                    borderRadius: '2px',
                                     flexShrink: 0,
-                                    borderRadius: '50%',
-                                    bgcolor: item.isRead ? 'transparent' : '#B4F82C',
+                                    bgcolor: item.isRead ? 'transparent' : 'var(--red)',
                                 }}
                             />
                             <Box sx={{ minWidth: 0 }}>

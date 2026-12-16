@@ -1,11 +1,13 @@
-export const POSITION_PALETTE = [
-    { accent: '#38BDF8', bg: 'rgba(56, 189, 248, 0.14)' },
-    { accent: '#A78BFA', bg: 'rgba(167, 139, 250, 0.14)' },
-    { accent: '#34D399', bg: 'rgba(52, 211, 153, 0.14)' },
-    { accent: '#FBBF24', bg: 'rgba(251, 191, 36, 0.14)' },
-    { accent: '#F472B6', bg: 'rgba(244, 114, 182, 0.14)' },
-    { accent: '#FB923C', bg: 'rgba(251, 146, 60, 0.14)' },
-];
+/** Акцидентний шрифт плаката: лише назва сторінки та екран входу. */
+export const displayFont = '"Dela Gothic One", "Arial Black", sans-serif';
+/** Вузький шрифт для заголовків блоків, часу та щільних рядків. */
+export const condensedFont = '"Fira Sans Extra Condensed", "Arial Narrow", sans-serif';
+
+/** Кольори посад. Значення для обох тем задає index.css. */
+export const POSITION_PALETTE = [1, 2, 3, 4, 5, 6].map((n) => ({
+    color: `var(--pos-${n})`,
+    tint: `color-mix(in srgb, var(--pos-${n}) 16%, var(--surface))`,
+}));
 
 export const buildPositionColorMap = (positions = []) => {
     const map = {};
@@ -15,56 +17,58 @@ export const buildPositionColorMap = (positions = []) => {
     return map;
 };
 
+/** Під час наведення колір заливає кнопку навскіс. */
+const diagonalFill = (from, to) => ({
+    backgroundColor: 'transparent',
+    backgroundImage: `linear-gradient(115deg, ${to} 50%, ${from} 50%)`,
+    backgroundSize: '260% 100%',
+    backgroundPosition: '100% 0',
+    // Інакше під рамкою градієнт повторюється, і видно смужку кольору наведення.
+    backgroundOrigin: 'border-box',
+});
+
+const solidButton = (fill, onFill, hoverFill, onHoverFill, border = 'transparent') => ({
+    ...diagonalFill(fill, hoverFill),
+    color: onFill,
+    border: `1px solid ${border}`,
+    boxShadow: 'none',
+    '&:hover': { backgroundColor: 'transparent', backgroundPosition: '0 0', color: onHoverFill, boxShadow: 'none' },
+    '&.Mui-disabled': { color: onFill, opacity: 0.5 },
+});
+
+export const primaryBtnSx = solidButton('var(--yellow)', 'var(--black)', 'var(--ink)', 'var(--surface)');
+export const accentBtnSx = solidButton('var(--green)', 'var(--black)', 'var(--ink)', 'var(--surface)');
+export const dangerBtnSx = solidButton('var(--red)', '#FFFFFF', 'var(--ink)', 'var(--surface)');
+export const quietBtnSx = solidButton('var(--surface)', 'var(--ink)', 'var(--ink)', 'var(--surface)', 'var(--edge)');
+
 export const inputSx = {
     '& .MuiOutlinedInput-root': {
-        bgcolor: '#1D1A1A',
-        borderRadius: '10px',
-        colorScheme: 'dark',
-        '& fieldset': { borderColor: 'rgba(255, 255, 255, 0.1)' },
-        '&:hover fieldset': { borderColor: 'rgba(255, 255, 255, 0.25)' },
-        '&.Mui-focused fieldset': { borderColor: '#B4F82C' },
+        bgcolor: 'var(--surface)',
+        '& fieldset': { borderColor: 'var(--edge)' },
+        '&:hover fieldset': { borderColor: 'var(--accent)' },
+        '&.Mui-focused fieldset': { borderColor: 'var(--accent)', borderWidth: 2 },
     },
-    '& .MuiInputLabel-root.Mui-focused': { color: '#B4F82C' },
+    '& .MuiInputLabel-root.Mui-focused': { color: 'var(--accent)' },
 };
 
-export const dialogPaperSlotProps = {
-    paper: {
-        sx: {
-            bgcolor: '#222222',
-            borderRadius: '16px',
-            border: '1px solid rgba(255, 255, 255, 0.08)',
-        },
-    },
-};
+export const dialogPaperSlotProps = { paper: { sx: { bgcolor: 'var(--surface)' } } };
 
-export const primaryBtnSx = {
-    bgcolor: '#B4F82C',
-    color: '#181515',
-    fontWeight: 700,
-    borderRadius: '10px',
-    '&:hover': { bgcolor: '#a3e61e' },
-    '&.Mui-disabled': {
-        bgcolor: 'rgba(180, 248, 44, 0.35)',
-        color: '#181515',
-    },
-};
-
-export const dangerBtnSx = {
-    bgcolor: '#F87171',
-    color: '#181515',
-    fontWeight: 700,
-    '&:hover': { bgcolor: '#ef4444' },
-};
+export const menuPaperSx = { mt: 1, bgcolor: 'var(--surface)' };
 
 export const tableHeadCellSx = {
-    color: '#989898',
-    fontWeight: 600,
-    borderBottomColor: 'rgba(255, 255, 255, 0.06)',
+    py: 1.2,
+    color: 'var(--muted)',
+    fontWeight: 500,
+    fontSize: '0.86rem',
+    lineHeight: 1.3,
+    borderBottom: '1px solid var(--line)',
+    whiteSpace: 'nowrap',
 };
 
 export const clickableTableRowSx = {
     cursor: 'pointer',
-    transition: 'background-color 0.15s',
-    '&:hover': { bgcolor: 'rgba(255, 255, 255, 0.05)' },
-    '& td': { borderBottomColor: 'rgba(255, 255, 255, 0.05)' },
+    transition: 'background-color .15s, box-shadow .2s',
+    '&:hover': { bgcolor: 'var(--hover)', boxShadow: 'inset 3px 0 0 var(--red)' },
+    '&:last-child td': { borderBottom: 'none' },
+    '& td': { borderBottom: '1px solid var(--line)' },
 };

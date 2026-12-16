@@ -6,8 +6,8 @@ export const ACCOUNT_STATUS_LABELS = {
 };
 
 export const ACCOUNT_STATUS_COLORS = {
-    None: '#989898',
-    Pending: '#FBBF24',
-    Active: '#B4F82C',
-    Blocked: '#F87171',
+    None: 'var(--muted)',
+    Pending: 'var(--warn)',
+    Active: 'var(--ok)',
+    Blocked: 'var(--danger)',
 };

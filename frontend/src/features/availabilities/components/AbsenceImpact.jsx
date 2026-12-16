@@ -31,7 +31,7 @@ export default function AbsenceImpact({ id }) {
 
     if (errorMsg) {
         return (
-            <Alert severity="error" sx={{ borderRadius: '10px' }}>
+            <Alert severity="error" >
                 {errorMsg}
             </Alert>
         );
@@ -41,9 +41,8 @@ export default function AbsenceImpact({ id }) {
         <Box
             sx={{
                 p: 2,
-                borderRadius: '12px',
-                bgcolor: '#1D1A1A',
-                border: '1px solid rgba(255, 255, 255, 0.08)',
+                bgcolor: 'var(--sunken)',
+                borderRadius: '4px',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 1.5,

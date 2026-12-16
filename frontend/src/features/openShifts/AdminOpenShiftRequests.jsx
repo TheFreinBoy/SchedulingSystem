@@ -48,7 +48,7 @@ export default function AdminOpenShiftRequests() {
                         title={request.employeeFullName}
                         subtitle={`${request.positionName}, ${request.shiftTypeName}, ${request.hours} год`}
                         notes={request.reasons}
-                        noteColor={request.canApprove ? '#FBBF24' : '#F87171'}
+                        noteColor={request.canApprove ? 'var(--warn)' : 'var(--danger)'}
                         actions={
                             <>
                                 <Button
@@ -58,7 +58,7 @@ export default function AdminOpenShiftRequests() {
                                         setRejecting(request);
                                         setRejectOpen(true);
                                     }}
-                                    sx={{ color: '#F87171' }}
+                                    sx={{ color: 'var(--danger)' }}
                                 >
                                     Відхилити
                                 </Button>

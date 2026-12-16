@@ -38,7 +38,7 @@ export default function CredentialsDialog({ credentials, onClose }) {
         <Dialog open={Boolean(credentials)} maxWidth="xs" fullWidth slotProps={dialogPaperSlotProps}>
             <DialogTitle sx={{ fontWeight: 700 }}>Дані для входу</DialogTitle>
             <DialogContent>
-                <Alert severity="warning" sx={{ mb: 2, borderRadius: '10px' }}>
+                <Alert severity="warning" sx={{ mb: 2 }}>
                     Передайте їх працівнику зараз: пароль більше не буде показано. Під час першого входу працівник
                     створить власний.
                 </Alert>
@@ -51,7 +51,7 @@ export default function CredentialsDialog({ credentials, onClose }) {
                 )}
             </DialogContent>
             <DialogActions sx={{ px: 3, pb: 2.5 }}>
-                <Button startIcon={<ContentCopyRoundedIcon />} onClick={handleCopy} sx={{ color: '#B4F82C' }}>
+                <Button startIcon={<ContentCopyRoundedIcon />} onClick={handleCopy} sx={{ color: 'var(--accent)' }}>
                     {copyState === 'copied' ? 'Скопійовано' : 'Копіювати'}
                 </Button>
                 <Button variant="contained" onClick={handleClose} sx={{ ...primaryBtnSx, px: 2.5 }}>

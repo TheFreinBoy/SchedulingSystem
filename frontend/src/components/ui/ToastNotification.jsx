@@ -1,4 +1,11 @@
-import { Snackbar, Alert } from '@mui/material';
+import { Alert, Slide, Snackbar } from '@mui/material';
+
+const ICON_COLORS = {
+    success: 'var(--green)',
+    warning: 'var(--yellow)',
+    error: '#FFFFFF',
+    info: '#FFFFFF',
+};
 
 export default function ToastNotification({ toast, onClose, duration = 4500 }) {
     return (
@@ -7,24 +14,19 @@ export default function ToastNotification({ toast, onClose, duration = 4500 }) {
             autoHideDuration={duration}
             onClose={onClose}
             anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+            slots={{ transition: Slide }}
+            slotProps={{ transition: { direction: 'left' } }}
+            sx={{ maxWidth: { sm: 560 } }}
         >
             <Alert
                 onClose={onClose}
                 severity={toast.severity}
                 variant="filled"
                 sx={{
-                    borderRadius: '12px',
-                    fontWeight: 600,
-                    ...(toast.severity === 'success' && {
-                        bgcolor: '#B4F82C',
-                        color: '#181515',
-                        '& .MuiAlert-icon': { color: '#181515' },
-                    }),
-                    ...(toast.severity === 'warning' && {
-                        bgcolor: '#F59E0B',
-                        color: '#181515',
-                        '& .MuiAlert-icon': { color: '#181515' },
-                    }),
+                    bgcolor: toast.severity === 'error' ? 'var(--red)' : 'var(--black)',
+                    color: '#FFFFFF',
+                    fontWeight: 500,
+                    '& .MuiAlert-icon': { color: ICON_COLORS[toast.severity] },
                 }}
             >
                 {toast.message}

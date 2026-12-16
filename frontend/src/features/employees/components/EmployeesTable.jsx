@@ -12,12 +12,13 @@ import { POSITION_PALETTE, tableHeadCellSx, clickableTableRowSx } from '../../..
 import { formatEmployeeFullName } from '../../../utils/formatters';
 import { ACCOUNT_STATUS_COLORS, ACCOUNT_STATUS_LABELS } from '../accountStatuses';
 import PositionBadge from '../../../components/ui/PositionBadge';
+import Tag from '../../../components/ui/Tag';
 
 export default function EmployeesTable({ employees, positionColorMap, onSelect }) {
     return (
-        <TableContainer component={Paper} elevation={0} sx={{ borderRadius: '16px', overflow: 'hidden' }}>
+        <TableContainer component={Paper} elevation={0} >
             <Table>
-                <TableHead sx={{ bgcolor: '#1D1A1A' }}>
+                <TableHead>
                     <TableRow>
                         <TableCell sx={tableHeadCellSx}>ID</TableCell>
                         <TableCell sx={tableHeadCellSx}>ПІБ працівника</TableCell>
@@ -31,7 +32,7 @@ export default function EmployeesTable({ employees, positionColorMap, onSelect }
                 <TableBody>
                     {employees.length === 0 ? (
                         <TableRow>
-                            <TableCell colSpan={7} align="center" sx={{ py: 5, color: '#989898', borderBottom: 'none' }}>
+                            <TableCell colSpan={7} align="center" sx={{ py: 5, color: 'var(--muted)', borderBottom: 'none' }}>
                                 Працівників за вибраними фільтрами не знайдено
                             </TableCell>
                         </TableRow>
@@ -51,72 +52,30 @@ export default function EmployeesTable({ employees, positionColorMap, onSelect }
                                         opacity: isArchived ? 0.55 : 1,
                                     }}
                                 >
-                                    <TableCell sx={{ color: '#989898', fontWeight: 600 }}>#{emp.id}</TableCell>
-                                    <TableCell sx={{ fontWeight: 600, color: '#F3F3F3' }}>
+                                    <TableCell sx={{ color: 'var(--muted)', fontWeight: 600 }}>#{emp.id}</TableCell>
+                                    <TableCell sx={{ fontWeight: 600, color: 'var(--ink)' }}>
                                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
                                             <span>{formatEmployeeFullName(emp)}</span>
                                             {isArchived && (
-                                                <Box
-                                                    component="span"
-                                                    sx={{
-                                                        px: 1,
-                                                        py: 0.25,
-                                                        borderRadius: '4px',
-                                                        bgcolor: 'rgba(248, 113, 113, 0.14)',
-                                                        color: '#F87171',
-                                                        fontSize: '0.72rem',
-                                                        fontWeight: 700,
-                                                    }}
-                                                >
-                                                    Архів
-                                                </Box>
+                                                <Tag color="var(--danger)">Архів</Tag>
                                             )}
                                         </Box>
                                     </TableCell>
                                     <TableCell>
                                         <PositionBadge name={emp.positionName} palette={posPalette} />
                                     </TableCell>
-                                    <TableCell sx={{ color: '#989898' }}>{emp.email}</TableCell>
+                                    <TableCell sx={{ color: 'var(--muted)' }}>{emp.email}</TableCell>
                                     <TableCell align="center">
-                                        <Box
-                                            component="span"
-                                            sx={{
-                                                display: 'inline-block',
-                                                px: 1.5,
-                                                py: 0.65,
-                                                borderRadius: '4px',
-                                                bgcolor: isOvertime
-                                                    ? 'rgba(248, 113, 113, 0.14)'
-                                                    : 'rgba(255, 255, 255, 0.06)',
-                                                color: isOvertime ? '#F87171' : '#F3F3F3',
-                                                fontSize: '0.85rem',
-                                                fontWeight: 700,
-                                            }}
-                                        >
+                                        <Tag color={isOvertime ? 'var(--danger)' : undefined}>
                                             {currentHours} / {emp.maxHoursPerWeek} год
-                                        </Box>
+                                        </Tag>
                                     </TableCell>
                                     <TableCell align="center">
-                                        <Box
-                                            component="span"
-                                            sx={{
-                                                display: 'inline-block',
-                                                px: 1.5,
-                                                py: 0.65,
-                                                borderRadius: '4px',
-                                                whiteSpace: 'nowrap',
-                                                bgcolor: 'rgba(180, 248, 44, 0.12)',
-                                                color: '#B4F82C',
-                                                fontSize: '0.85rem',
-                                                fontWeight: 700,
-                                            }}
-                                        >
-                                            {emp.workDaysPattern} / {emp.offDaysPattern}
-                                        </Box>
+                                        <Tag>{emp.workDaysPattern} / {emp.offDaysPattern}</Tag>
                                     </TableCell>
                                     <TableCell
                                         sx={{
-                                            color: isArchived ? '#989898' : ACCOUNT_STATUS_COLORS[emp.accountStatus],
+                                            color: isArchived ? 'var(--muted)' : ACCOUNT_STATUS_COLORS[emp.accountStatus],
                                             fontWeight: 600,
                                         }}
                                     >

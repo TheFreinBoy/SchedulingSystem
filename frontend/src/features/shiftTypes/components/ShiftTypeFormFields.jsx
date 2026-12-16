@@ -1,4 +1,5 @@
 import { TextField, MenuItem, Stack } from '@mui/material';
+import DayTrack from '../../../components/ui/DayTrack';
 import { inputSx } from '../../../theme/uiStyles';
 import StaffingFields from './StaffingFields';
 
@@ -69,6 +70,15 @@ export default function ShiftTypeFormFields({
                     sx={inputSx}
                 />
             </Stack>
+
+            {formData.startTime && formData.endTime && (
+                <DayTrack
+                    startTime={formData.startTime}
+                    endTime={formData.endTime}
+                    height={12}
+                    showRuler
+                />
+            )}
 
             <StaffingFields
                 weekdayStaffCounts={formData.weekdayStaffCounts}

@@ -1,31 +1,17 @@
-import { Alert, Box, CircularProgress, Paper, Typography } from '@mui/material';
+import { Alert, Box, Paper, Typography } from '@mui/material';
 import { useLocation } from 'react-router-dom';
 import PageHeader from '../../components/ui/PageHeader';
+import PageLoader from '../../components/ui/PageLoader';
 import { calculateInclusiveDays, formatDate, formatDayLabel } from '../../utils/dateUtils';
-import { formatTimeDisplay } from '../../utils/formatters';
 import { useMySchedule } from './hooks/useMySchedule';
+import HoursBar from './components/HoursBar';
+import NextShiftHero from './components/NextShiftHero';
 import SummaryCard from './components/SummaryCard';
 import WeekShifts from './components/WeekShifts';
 
-function NextShiftCard({ shift, today }) {
-    if (!shift) {
-        return <SummaryCard label="Найближча зміна" value="Немає" hint="В опублікованому графіку змін попереду немає" />;
-    }
-
-    const day = shift.date === today ? 'Сьогодні' : formatDayLabel(shift.date);
-    return (
-        <SummaryCard
-            label={shift.isInProgress ? 'Зараз триває' : 'Найближча зміна'}
-            value={`${day}, ${formatTimeDisplay(shift.startTime)}–${formatTimeDisplay(shift.endTime)}`}
-            hint={`${shift.shiftTypeName}, ${shift.hours} год`}
-            accent="#B4F82C"
-        />
-    );
-}
-
 function DaysOffCard({ daysOff, today }) {
     if (!daysOff) {
-        return <SummaryCard label="Найближчі вихідні" value="Невідомо" hint="Попереду немає опублікованих вихідних" />;
+        return <SummaryCard label="Найближчі вихідні" value="Невідомо" delay={180} hint="Попереду немає опублікованих вихідних" />;
     }
 
     const { startDate, endDate } = daysOff;
@@ -33,6 +19,7 @@ function DaysOffCard({ daysOff, today }) {
     return (
         <SummaryCard
             label="Найближчі вихідні"
+            delay={180}
             value={startDate === endDate ? start : `${start} – ${formatDayLabel(endDate)}`}
             hint={`Днів поспіль: ${calculateInclusiveDays(startDate, endDate)}`}
         />
@@ -45,18 +32,14 @@ export default function MySchedulePage() {
 
     if (errorMsg) {
         return (
-            <Alert severity="error" sx={{ borderRadius: '10px' }}>
+            <Alert severity="error" >
                 {errorMsg}
             </Alert>
         );
     }
 
     if (!schedule) {
-        return (
-            <Box sx={{ display: 'flex', justifyContent: 'center', mt: 6 }}>
-                <CircularProgress color="primary" />
-            </Box>
-        );
+        return <PageLoader />;
     }
 
     const { today, maxHoursPerWeek, publishedUntil, nextShift, nextDaysOff, weeks } = schedule;
@@ -73,18 +56,30 @@ export default function MySchedulePage() {
                 }
             />
 
-            <Box sx={{ display: 'grid', gap: 2, mb: 3, gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' } }}>
-                <NextShiftCard shift={nextShift} today={today} />
-                <SummaryCard
-                    label="Години цього тижня"
-                    value={`${currentWeek?.hours ?? 0} із ${maxHoursPerWeek}`}
-                    hint={`Змін: ${currentWeek?.shifts.length ?? 0}`}
-                />
-                <DaysOffCard daysOff={nextDaysOff} today={today} />
+            <Box
+                sx={{
+                    display: 'grid',
+                    gap: 2,
+                    mb: 3,
+                    gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) minmax(0, 1fr) minmax(260px, 0.8fr)' },
+                }}
+            >
+                <NextShiftHero shift={nextShift} today={today} />
+                <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', lg: '1fr' } }}>
+                    <SummaryCard
+                        label="Години цього тижня"
+                        delay={100}
+                        value={`${currentWeek?.hours ?? 0} із ${maxHoursPerWeek}`}
+                        hint={`Змін: ${currentWeek?.shifts.length ?? 0}`}
+                    >
+                        <HoursBar hours={currentWeek?.hours ?? 0} maxHours={maxHoursPerWeek} />
+                    </SummaryCard>
+                    <DaysOffCard daysOff={nextDaysOff} today={today} />
+                </Box>
             </Box>
 
             {weeks.length === 0 ? (
-                <Paper elevation={0} sx={{ p: 5, borderRadius: '16px', textAlign: 'center' }}>
+                <Paper elevation={0} sx={{ p: 5, textAlign: 'center' }}>
                     <Typography color="text.secondary">
                         Опублікованих змін поки немає. Коли адміністратор опублікує графік, ви отримаєте сповіщення.
                     </Typography>

@@ -5,7 +5,7 @@ export default function AccountAccessPanel({ status, isActiveEmployee, saving, o
     const hasAccess = status === 'Active' || status === 'Pending';
 
     return (
-        <Box sx={{ p: 2, borderRadius: '12px', bgcolor: '#1D1A1A', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
+        <Box sx={{ p: 2, bgcolor: 'var(--sunken)', borderRadius: '4px' }}>
             <Stack
                 direction={{ xs: 'column', sm: 'row' }}
                 spacing={1.5}
@@ -22,11 +22,11 @@ export default function AccountAccessPanel({ status, isActiveEmployee, saving, o
                 {isActiveEmployee && (
                     <Stack direction="row" spacing={1}>
                         {hasAccess && (
-                            <Button size="small" onClick={onRevoke} disabled={saving} sx={{ color: '#F87171' }}>
+                            <Button size="small" onClick={onRevoke} disabled={saving} sx={{ color: 'var(--danger)' }}>
                                 Закрити доступ
                             </Button>
                         )}
-                        <Button size="small" onClick={onGrant} disabled={saving} sx={{ color: '#B4F82C' }}>
+                        <Button size="small" onClick={onGrant} disabled={saving} sx={{ color: 'var(--accent)' }}>
                             {hasAccess ? 'Скинути пароль' : 'Надати доступ'}
                         </Button>
                     </Stack>

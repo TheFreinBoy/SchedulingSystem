@@ -1,4 +1,5 @@
-import { Box, Button, CircularProgress, Typography } from '@mui/material';
+import { Box, Button, Typography } from '@mui/material';
+import PageLoader from '../components/ui/PageLoader';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../features/auth/context/AuthContext';
 
@@ -12,11 +13,7 @@ export default function ProtectedRoute({
     const location = useLocation();
 
     if (initializing) {
-        return (
-            <Box sx={{ display: 'flex', justifyContent: 'center', mt: 10 }}>
-                <CircularProgress color="primary" />
-            </Box>
-        );
+        return <PageLoader />;
     }
 
     if (!isAuthenticated && loadError) {

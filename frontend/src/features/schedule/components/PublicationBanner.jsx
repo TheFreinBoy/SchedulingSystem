@@ -1,16 +1,24 @@
 import { Alert } from '@mui/material';
+import { formatPeriod } from '../../../utils/dateUtils';
 
 /** Нагадує адміністратору, що працівники ще не бачать останніх змін. */
 export default function PublicationBanner({ status }) {
     if (!status?.changedDaysCount) return null;
 
     const { changedDaysCount, firstChangedDate, lastChangedDate } = status;
-    const period =
-        firstChangedDate === lastChangedDate ? firstChangedDate : `${firstChangedDate} – ${lastChangedDate}`;
 
     return (
-        <Alert severity="info" variant="outlined" sx={{ mb: 2, borderRadius: '12px', color: '#F3F3F3' }}>
-            Є неопубліковані зміни: днів {changedDaysCount} ({period}). Працівники бачать попередню версію графіка.
+        <Alert
+            severity="info"
+            sx={{
+                mb: 2,
+                bgcolor: 'var(--today)',
+                color: 'var(--ink)',
+                '& .MuiAlert-icon': { color: 'var(--warn)' },
+            }}
+        >
+            Є неопубліковані зміни: днів {changedDaysCount} ({formatPeriod(firstChangedDate, lastChangedDate)}).
+            Працівники бачать попередню версію графіка.
         </Alert>
     );
 }

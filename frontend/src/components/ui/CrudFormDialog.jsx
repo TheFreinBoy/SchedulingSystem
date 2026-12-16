@@ -48,7 +48,7 @@ export default function CrudFormDialog({
 
             <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '12px !important' }}>
                 {errorMsg && (
-                    <Alert severity="error" sx={{ borderRadius: '10px' }}>
+                    <Alert severity="error" >
                         {errorMsg}
                     </Alert>
                 )}
@@ -70,7 +70,7 @@ export default function CrudFormDialog({
                         <Button
                             startIcon={<DeleteOutlineRoundedIcon />}
                             onClick={() => setConfirmDelete(true)}
-                            sx={{ color: '#F87171' }}
+                            sx={{ color: 'var(--danger)' }}
                         >
                             Видалити
                         </Button>
@@ -80,7 +80,7 @@ export default function CrudFormDialog({
                 )}
 
                 <Box sx={{ display: 'flex', gap: 1 }}>
-                    <Button onClick={handleClose} sx={{ color: '#989898' }}>
+                    <Button onClick={handleClose} sx={{ color: 'var(--muted)' }}>
                         Скасувати
                     </Button>
                     <Button

@@ -1,8 +1,24 @@
-import { Box, Typography, IconButton } from '@mui/material';
+import { Box, IconButton } from '@mui/material';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
+import { POSITION_PALETTE } from '../../../theme/uiStyles';
+import { formatTimeDisplay } from '../../../utils/formatters';
+
+const ellipsisSx = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
+
+/** Працівник бачить тонованими лише свої зміни, адміністратор бачить так усі призначені. */
+function getCardColors({ isUnassigned, isTinted, palette }) {
+    if (isUnassigned) return { color: 'var(--danger)', border: '1px dashed color-mix(in srgb, var(--danger) 55%, transparent)' };
+    return {
+        color: isTinted ? 'var(--ink)' : 'var(--muted)',
+        bgcolor: isTinted ? palette.tint : 'transparent',
+        border: '1px solid transparent',
+        boxShadow: `inset 3px 0 0 ${isTinted ? palette.color : 'var(--line)'}`,
+    };
+}
 
 export default function ScheduleEventCard({
     event,
+    isFresh,
     isAdmin,
     showPositionName,
     positionColorMap,
@@ -11,6 +27,8 @@ export default function ScheduleEventCard({
     const {
         shiftType,
         shiftTypeShortCode,
+        startTime,
+        endTime,
         isUnassigned,
         isOwn,
         rawDate,
@@ -18,67 +36,63 @@ export default function ScheduleEventCard({
         positionName,
     } = event.extendedProps;
 
-    const palette = positionId ? positionColorMap[positionId] : null;
-    const accentColor = isUnassigned ? '#F87171' : palette?.accent || '#38BDF8';
-    const bgColor = isUnassigned
-        ? 'rgba(248, 113, 113, 0.14)'
-        : palette?.bg || 'rgba(56, 189, 248, 0.14)';
-    const shortShiftType =
-        shiftTypeShortCode || (shiftType ? shiftType.charAt(0).toUpperCase() : '');
+    const palette = positionColorMap[positionId] ?? POSITION_PALETTE[0];
+    const shortShiftType = shiftTypeShortCode || (shiftType ? shiftType.charAt(0).toUpperCase() : '');
+    const period = `${formatTimeDisplay(startTime)}–${formatTimeDisplay(endTime)}`;
 
     return (
         <Box
+            className={`shift-card${isFresh ? ' shift-card--fresh' : ''}`}
+            style={{ '--order': Number(rawDate.slice(8)) }}
+            title={`${event.title}: ${shiftType}, ${period}${positionName ? `, ${positionName}` : ''}`}
             sx={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 0.5,
-                bgcolor: bgColor,
-                ...(isOwn && { outline: '1.5px solid #B4F82C', outlineOffset: '-1.5px' }),
-                borderLeft: `3.5px solid ${accentColor}`,
-                borderRadius: '4px',
-                px: 0.9,
-                py: 0.35,
+                ...getCardColors({ isUnassigned, isTinted: isAdmin || isOwn, palette }),
+                position: 'relative',
+                width: '100%',
                 overflow: 'hidden',
+                borderRadius: '3px',
                 cursor: isAdmin ? 'grab' : 'default',
-                transition: '0.15s',
-                '&:hover .quick-delete-btn': { opacity: 1 },
-                ...(isAdmin && { '&:hover': { filter: 'brightness(1.2)' } }),
+                transition: 'filter .15s',
+                ...(isAdmin && {
+                    '&:hover': { filter: 'brightness(.95)' },
+                    '&:hover .quick-delete-btn, & .quick-delete-btn:focus-visible': { opacity: 1 },
+                }),
             }}
         >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, overflow: 'hidden', minWidth: 0 }}>
-                <Typography
-                    component="span"
-                    sx={{ fontSize: '0.76rem', fontWeight: 800, color: accentColor, whiteSpace: 'nowrap' }}
-                >
+            <Box
+                sx={{
+                    display: 'flex',
+                    alignItems: 'baseline',
+                    gap: 0.7,
+                    pl: 1,
+                    pr: 0.6,
+                    py: 0.2,
+                    fontSize: '0.82rem',
+                    fontWeight: 500,
+                    lineHeight: 1.45,
+                }}
+            >
+                <Box component="span" sx={{ fontWeight: 700 }}>
                     {shortShiftType}
-                </Typography>
-                <Typography
-                    component="span"
-                    sx={{
-                        fontSize: '0.76rem',
-                        fontWeight: 600,
-                        color: '#F3F3F3',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                    }}
-                >
+                </Box>
+                <Box component="span" sx={ellipsisSx}>
                     {event.title}
-                </Typography>
+                </Box>
                 {showPositionName && positionName && (
-                    <Typography
+                    <Box
                         component="span"
                         sx={{
-                            fontSize: '0.66rem',
-                            fontWeight: 600,
-                            color: '#989898',
-                            whiteSpace: 'nowrap',
+                            ...ellipsisSx,
+                            flexShrink: 2,
+                            ml: 'auto',
+                            color: 'var(--muted)',
+                            fontWeight: 400,
+                            fontSize: '0.76rem',
                             display: { xs: 'none', xl: 'inline' },
                         }}
                     >
-                        · {positionName}
-                    </Typography>
+                        {positionName}
+                    </Box>
                 )}
             </Box>
 
@@ -86,25 +100,26 @@ export default function ScheduleEventCard({
                 <IconButton
                     className="quick-delete-btn"
                     size="small"
+                    aria-label={`Видалити зміну: ${event.title}, ${rawDate}`}
                     onClick={(e) => {
                         e.stopPropagation();
                         e.currentTarget.blur();
-                        onQuickDelete({
-                            id: event.id,
-                            title: event.title,
-                            date: rawDate,
-                            shiftType,
-                        });
+                        onQuickDelete({ id: event.id, title: event.title, date: rawDate, shiftType });
                     }}
                     sx={{
-                        p: 0.15,
+                        position: 'absolute',
+                        top: 0,
+                        right: 0,
+                        p: 0.4,
                         opacity: 0,
-                        color: '#989898',
-                        transition: 'opacity 0.15s, color 0.15s',
-                        '&:hover': { color: '#F87171', bgcolor: 'rgba(248, 113, 113, 0.15)' },
+                        borderRadius: 0,
+                        bgcolor: 'var(--surface)',
+                        color: 'var(--muted)',
+                        transition: 'opacity .15s, background-color .15s',
+                        '&:hover': { bgcolor: 'var(--red)', color: '#FFFFFF' },
                     }}
                 >
-                    <CloseRoundedIcon sx={{ fontSize: 14 }} />
+                    <CloseRoundedIcon sx={{ fontSize: 16 }} />
                 </IconButton>
             )}
         </Box>

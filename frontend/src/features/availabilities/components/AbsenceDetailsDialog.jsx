@@ -26,7 +26,7 @@ export default function AbsenceDetailsDialog({ item, isAdmin, saving, errorMsg, 
 
             <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '12px !important' }}>
                 {errorMsg && (
-                    <Alert severity="error" sx={{ borderRadius: '10px' }}>
+                    <Alert severity="error" >
                         {errorMsg}
                     </Alert>
                 )}
@@ -78,12 +78,12 @@ export default function AbsenceDetailsDialog({ item, isAdmin, saving, errorMsg, 
             </DialogContent>
 
             <DialogActions sx={{ px: 3, pb: 2.5 }}>
-                <Button onClick={onClose} sx={{ color: '#989898' }}>
+                <Button onClick={onClose} sx={{ color: 'var(--muted)' }}>
                     Закрити
                 </Button>
                 {canReview ? (
                     <>
-                        <Button onClick={() => onReview(false, comment)} disabled={saving} sx={{ color: '#F87171' }}>
+                        <Button onClick={() => onReview(false, comment)} disabled={saving} sx={{ color: 'var(--danger)' }}>
                             Відхилити
                         </Button>
                         <Button

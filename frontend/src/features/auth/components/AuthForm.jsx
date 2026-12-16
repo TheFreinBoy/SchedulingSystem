@@ -31,7 +31,7 @@ export default function AuthForm({ title, subtitle, submitText, onSubmit, childr
             </Box>
 
             {errorMsg && (
-                <Alert severity="error" sx={{ borderRadius: '10px' }}>
+                <Alert severity="error" >
                     {errorMsg}
                 </Alert>
             )}

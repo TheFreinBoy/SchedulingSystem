@@ -5,7 +5,7 @@ import { inputSx } from '../../../theme/uiStyles';
 import { getTodayStr } from '../../../utils/dateUtils';
 import { WEEKDAY_LABELS } from '../../../utils/staffing';
 
-const presetBtnSx = { color: '#B4F82C', fontWeight: 600, borderRadius: '8px' };
+const presetBtnSx = { color: 'var(--accent)', fontWeight: 600 };
 const countInputProps = { htmlInput: { min: 0 } };
 
 export default function StaffingFields({ weekdayStaffCounts, staffingExceptions, onChangeField }) {
@@ -27,7 +27,7 @@ export default function StaffingFields({ weekdayStaffCounts, staffingExceptions,
         <>
             <Box>
                 <Stack direction="row" sx={{ mb: 1, justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>
-                    <Typography variant="subtitle2" sx={{ color: '#F3F3F3' }}>
+                    <Typography variant="subtitle2" sx={{ color: 'var(--ink)' }}>
                         Потрібно персоналу за днями
                     </Typography>
                     <Box>
@@ -70,7 +70,7 @@ export default function StaffingFields({ weekdayStaffCounts, staffingExceptions,
 
             <Box>
                 <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Typography variant="subtitle2" sx={{ color: '#F3F3F3' }}>
+                    <Typography variant="subtitle2" sx={{ color: 'var(--ink)' }}>
                         Винятки на окремі дати
                     </Typography>
                     <Button
@@ -133,7 +133,7 @@ export default function StaffingFields({ weekdayStaffCounts, staffingExceptions,
                                             staffingExceptions.filter((_, i) => i !== index)
                                         )
                                     }
-                                    sx={{ color: '#F87171' }}
+                                    sx={{ color: 'var(--danger)' }}
                                 >
                                     <DeleteOutlineRoundedIcon />
                                 </IconButton>

@@ -6,16 +6,16 @@ import {
     TableHead,
     TableRow,
     Paper,
-    Box,
 } from '@mui/material';
 import { POSITION_PALETTE, tableHeadCellSx, clickableTableRowSx } from '../../../theme/uiStyles';
 import PositionBadge from '../../../components/ui/PositionBadge';
+import Tag from '../../../components/ui/Tag';
 
 export default function PositionsTable({ positions, onSelect }) {
     return (
-        <TableContainer component={Paper} elevation={0} sx={{ borderRadius: '16px', overflow: 'hidden' }}>
+        <TableContainer component={Paper} elevation={0} >
             <Table>
-                <TableHead sx={{ bgcolor: '#1D1A1A' }}>
+                <TableHead>
                     <TableRow>
                         <TableCell sx={{ ...tableHeadCellSx, width: 90 }}>ID</TableCell>
                         <TableCell sx={tableHeadCellSx}>Назва посади</TableCell>
@@ -26,7 +26,7 @@ export default function PositionsTable({ positions, onSelect }) {
                 <TableBody>
                     {positions.length === 0 ? (
                         <TableRow>
-                            <TableCell colSpan={4} align="center" sx={{ py: 5, color: '#989898', borderBottom: 'none' }}>
+                            <TableCell colSpan={4} align="center" sx={{ py: 5, color: 'var(--muted)', borderBottom: 'none' }}>
                                 Посад поки не додано
                             </TableCell>
                         </TableRow>
@@ -39,43 +39,15 @@ export default function PositionsTable({ positions, onSelect }) {
                                     onClick={() => onSelect(pos)}
                                     sx={clickableTableRowSx}
                                 >
-                                    <TableCell sx={{ color: '#989898', fontWeight: 600 }}>#{pos.id}</TableCell>
+                                    <TableCell sx={{ color: 'var(--muted)', fontWeight: 600 }}>#{pos.id}</TableCell>
                                     <TableCell>
                                         <PositionBadge name={pos.name} palette={palette} />
                                     </TableCell>
                                     <TableCell align="center">
-                                        <Box
-                                            component="span"
-                                            sx={{
-                                                display: 'inline-block',
-                                                px: 1.5,
-                                                py: 0.65,
-                                                borderRadius: '4px',
-                                                bgcolor: 'rgba(180, 248, 44, 0.12)',
-                                                color: '#B4F82C',
-                                                fontSize: '0.85rem',
-                                                fontWeight: 700,
-                                            }}
-                                        >
-                                            {pos.employeesCount ?? 0} ос.
-                                        </Box>
+                                        <Tag>{pos.employeesCount ?? 0} ос.</Tag>
                                     </TableCell>
                                     <TableCell align="center">
-                                        <Box
-                                            component="span"
-                                            sx={{
-                                                display: 'inline-block',
-                                                px: 1.5,
-                                                py: 0.65,
-                                                borderRadius: '4px',
-                                                bgcolor: 'rgba(255, 255, 255, 0.06)',
-                                                color: '#F3F3F3',
-                                                fontSize: '0.85rem',
-                                                fontWeight: 700,
-                                            }}
-                                        >
-                                            {pos.shiftTypesCount ?? 0}
-                                        </Box>
+                                        <Tag>{pos.shiftTypesCount ?? 0}</Tag>
                                     </TableCell>
                                 </TableRow>
                             );

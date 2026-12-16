@@ -21,7 +21,7 @@ export default function PasswordField(props) {
                                 edge="end"
                                 onClick={() => setVisible((prev) => !prev)}
                                 aria-label={visible ? 'Сховати пароль' : 'Показати пароль'}
-                                sx={{ color: '#989898' }}
+                                sx={{ color: 'var(--muted)' }}
                             >
                                 {visible ? <VisibilityOffRoundedIcon /> : <VisibilityRoundedIcon />}
                             </IconButton>

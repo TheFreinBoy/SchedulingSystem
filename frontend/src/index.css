@@ -1,117 +1,301 @@
+/*
+ * Візуальна ідея: спокійний плакат. Діагональ лишається на вході та в меню, важкий заголовок
+ * тільки вгорі сторінки, а робоча частина тиха: тонкі лінії, м'які тони, один акцент на блок.
+ */
+:root {
+    color-scheme: light;
+    --black: #232321;
+    --yellow: #EBC248;
+    --red: #B5442F;
+    --green: #B4F82C;
+
+    --poster: var(--red);
+    --sheet: var(--yellow);
+    --sheet-head: #F4F2EC;
+    --ground: #F1F0EB;
+    --surface: #FBFAF7;
+    --sunken: #EBE9E2;
+    --ink: #262624;
+    --muted: #62615A;
+    --line: rgba(38, 38, 36, .12);
+    --edge: rgba(38, 38, 36, .28);
+    --hover: rgba(38, 38, 36, .05);
+    --today: rgba(235, 194, 72, .2);
+    --accent: #476B12;
+    --ok: #23694A;
+    --warn: #8A4B0C;
+    --danger: #AD3623;
+
+    /* Кольори посад не повторюють кольорів кнопок: жовтого, зеленого, червоного та чорного. */
+    --pos-1: #7A5BC0;
+    --pos-2: #D07299;
+    --pos-3: #4E9CC7;
+    --pos-4: #8A5A3B;
+    --pos-5: #A98F60;
+    --pos-6: #3D5688;
+}
+
+[data-theme='dark'] {
+    color-scheme: dark;
+    --poster: #66802B;
+    --ground: #191918;
+    --surface: #222220;
+    --sunken: #2E2E2B;
+    --ink: #E6E4DC;
+    --muted: #A9A79E;
+    --line: rgba(230, 228, 220, .11);
+    --edge: rgba(230, 228, 220, .27);
+    --hover: rgba(230, 228, 220, .05);
+    --today: rgba(235, 194, 72, .1);
+    --accent: #B9DC6E;
+    --ok: #86CFA8;
+    --warn: #E5B36A;
+    --danger: #EE9583;
+
+    --pos-1: #A58BE6;
+    --pos-2: #E59AB9;
+    --pos-3: #7FBFE0;
+    --pos-4: #C4926F;
+    --pos-5: #CFBB93;
+    --pos-6: #8FA8DB;
+}
+
 * {
     box-sizing: border-box;
-    font-family: 'Manrope', sans-serif;
 }
 
 body {
     margin: 0;
-    background-color: #181515;
-    color: #F3F3F3;
+    background-color: var(--ground);
+    color: var(--ink);
+    font-family: 'Fira Sans', sans-serif;
+    /* Акцидентний шрифт має одне накреслення, і штучне потовщення його псує. */
+    font-synthesis: none;
 }
 
-/* --- Кастомізація FullCalendar під темну тему --- */
+::selection {
+    background: var(--yellow);
+    color: var(--black);
+}
+
+:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.on-black :focus-visible {
+    outline-color: var(--yellow);
+}
+
+/* --- Обкладинка плаката --- */
+.poster {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    background: var(--poster);
+    color: #FFFFFF;
+}
+
+.poster__wedge {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    background: var(--black);
+    clip-path: var(--wedge);
+    animation: wedge-in .55s cubic-bezier(.2, .9, .25, 1) backwards;
+}
+
+.poster__title {
+    animation: title-in .45s .08s cubic-bezier(.2, .9, .25, 1) backwards;
+}
+
+/* --- Аркуш графіка --- */
+.poster-calendar {
+    position: absolute;
+    overflow: visible;
+    transform: rotate(6deg);
+}
+
+.poster-calendar__cell {
+    transform-box: fill-box;
+    transform-origin: center;
+}
+
+.poster-calendar--working .poster-calendar__cell {
+    animation: cell-fill 1.6s linear infinite backwards;
+    animation-delay: calc(var(--i) * 60ms);
+}
+
+/* --- Смуга доби --- */
+.day-track {
+    position: relative;
+    overflow: hidden;
+    border-radius: 2px;
+    background-color: var(--sunken);
+}
+
+.day-track__bar {
+    position: absolute;
+    inset-block: 0;
+    transform-origin: left;
+    transition: left .35s, width .35s;
+    animation: unroll .55s cubic-bezier(.2, .9, .25, 1) backwards;
+    animation-delay: var(--delay, 0ms);
+}
+
+.day-track__now {
+    position: absolute;
+    inset-block: 0;
+    width: 2px;
+    margin-left: -1px;
+    background: var(--ink);
+    box-shadow: 0 0 0 1px var(--surface);
+}
+
+/* --- Рух --- */
+.slam {
+    animation: slam .4s cubic-bezier(.2, .9, .25, 1) backwards;
+    animation-delay: var(--delay, 0ms);
+}
+
+@keyframes wedge-in { from { transform: translateX(-100%); } }
+@keyframes title-in { from { opacity: 0; transform: translateX(-40px); } }
+@keyframes cell-fill {
+    0%, 100% { transform: scale(0); }
+    14%, 82% { transform: scale(1); }
+}
+@keyframes unroll { from { transform: scaleX(0); } }
+@keyframes slam { from { opacity: 0; transform: translateX(-24px); } }
+@keyframes deal { from { opacity: 0; transform: translateX(-60%); } }
+@keyframes loader-bar {
+    0%, 100% { transform: scaleX(.15); }
+    50% { transform: scaleX(1); }
+}
+@keyframes flash {
+    0%, 26% { clip-path: polygon(0 0, 0 0, -60% 100%, -60% 100%); }
+    44%, 58% { clip-path: polygon(0 0, 160% 0, 100% 100%, -60% 100%); }
+    78%, 100% { clip-path: polygon(160% 0, 160% 0, 100% 100%, 100% 100%); }
+}
+
+/* Перемикання теми: нова тема розрізає екран навскіс. */
+.theme-switch::view-transition-old(root),
+.theme-switch::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+}
+
+.theme-switch::view-transition-new(root) {
+    animation: cut .6s cubic-bezier(.6, 0, .2, 1);
+}
+
+@keyframes cut {
+    from { clip-path: polygon(0 0, 0 0, -50% 100%, -50% 100%); }
+    to { clip-path: polygon(0 0, 150% 0, 100% 100%, -50% 100%); }
+}
+
+/* --- FullCalendar --- */
 .fc {
-    --fc-border-color: rgba(255, 255, 255, 0.07);
-    --fc-page-bg-color: #222222;
-    --fc-neutral-bg-color: #1C1919;
-    --fc-list-event-hover-bg-color: #2A2727;
-    --fc-today-bg-color: rgba(180, 248, 44, 0.05);
+    --fc-border-color: var(--line);
+    --fc-page-bg-color: var(--surface);
+    --fc-neutral-bg-color: var(--sunken);
+    --fc-today-bg-color: var(--today);
+    --fc-highlight-color: color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
-/* Відновлення шрифту для вбудованих іконок-стрілок календаря */
-.fc .fc-icon {
-    font-family: 'fcicons' !important;
+.fc .fc-scrollgrid {
+    border-color: var(--line);
 }
 
-/* Заголовок місяця/тижня */
+.fc .fc-toolbar.fc-header-toolbar {
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 1rem;
+}
+
 .fc .fc-toolbar-title {
-    font-size: 1.35rem;
+    font-family: 'Fira Sans Extra Condensed', 'Arial Narrow', sans-serif;
+    font-size: 1.7rem;
     font-weight: 700;
-    color: #F3F3F3;
-    text-transform: capitalize;
+    line-height: 1.1;
 }
 
-/* Кнопки навігації та перемикання вигляду */
-.fc .fc-button {
-    background-color: #2A2727;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    color: #F3F3F3;
-    font-weight: 600;
-    font-size: 0.85rem;
-    padding: 6px 14px;
-    border-radius: 10px;
+.fc .fc-toolbar-title::first-letter {
+    text-transform: uppercase;
+}
+
+.fc .fc-button,
+.fc .fc-button-primary:disabled {
+    background: var(--surface);
+    border: 1px solid var(--edge);
+    border-radius: 4px;
+    color: var(--ink);
+    font-family: inherit;
+    font-weight: 500;
+    font-size: .9rem;
+    line-height: 1.4;
+    padding: 5px 13px;
     box-shadow: none !important;
-    transition: all 0.2s ease;
+    transition: background-color .15s, color .15s;
 }
 
 .fc .fc-button:hover {
-    background-color: #353131;
-    border-color: rgba(255, 255, 255, 0.18);
+    background: var(--sunken);
+    border-color: var(--edge);
+    color: var(--ink);
 }
 
-/* Активна кнопка (наприклад, обраний "Місяць") */
 .fc .fc-button-primary:not(:disabled).fc-button-active,
 .fc .fc-button-primary:not(:disabled):active {
-    background-color: #B4F82C;
-    border-color: #B4F82C;
-    color: #181515;
-    font-weight: 700;
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--surface);
 }
 
 .fc .fc-button-primary:disabled {
-    background-color: #1E1B1B;
-    border-color: rgba(255, 255, 255, 0.04);
-    color: #666666;
+    opacity: .45;
 }
 
-/* Групи кнопок */
-.fc .fc-button-group > .fc-button {
-    border-radius: 10px;
-    margin: 0 2px;
+.fc .fc-button-group > .fc-button:not(:first-child) {
+    margin-left: -1px;
 }
 
-/* Шапка днів тижня (пн, вт, ср...) */
 .fc .fc-col-header-cell {
-    background-color: #1D1A1A;
-    padding: 10px 0;
+    padding: 6px 0;
 }
 
 .fc .fc-col-header-cell-cushion {
-    color: #989898;
-    font-weight: 600;
-    font-size: 0.8rem;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+    color: var(--muted);
+    font-weight: 500;
+    font-size: .88rem;
     text-decoration: none;
 }
 
-/* Числа днів у клітинках */
 .fc .fc-daygrid-day-number {
-    color: #D4D4D4;
-    font-weight: 600;
-    font-size: 0.85rem;
-    padding: 8px 10px;
+    color: var(--ink);
+    font-weight: 500;
+    font-size: .95rem;
+    line-height: 1;
+    padding: 8px 8px 5px;
     text-decoration: none;
 }
 
-/* Виділення сьогоднішньої дати неоновим кружечком */
 .fc .fc-day-today .fc-daygrid-day-number {
-    background-color: #B4F82C;
-    color: #181515;
-    border-radius: 8px;
-    margin: 6px;
-    padding: 2px 8px;
-    font-weight: 700;
+    margin: 4px 4px 2px;
+    padding: 4px 7px;
+    border-radius: 4px;
+    background: var(--red);
+    color: #FFFFFF;
 }
 
-/* Дні іншого місяця */
-.fc .fc-day-other .fc-daygrid-day-number {
-    color: #555555;
+.fc .fc-day-other .fc-daygrid-day-top {
+    opacity: .5;
 }
 
-/* Стилізація плашок подій (compact pill) */
+.fc .fc-daygrid-day-frame {
+    position: relative;
+}
+
 .fc-daygrid-event {
-    border-radius: 6px !important;
     padding: 0 !important;
     margin: 2px 4px !important;
     border: none !important;
@@ -119,8 +303,85 @@ body {
 }
 
 .fc .fc-daygrid-more-link {
-    color: #B4F82C;
+    color: var(--muted);
+    font-weight: 500;
+    font-size: .82rem;
+    padding: 0 6px;
+}
+
+.fc .fc-popover {
+    background: var(--surface);
+    border: 1px solid var(--edge);
+    border-radius: 4px;
+    overflow: hidden;
+    z-index: 10;
+    animation: slam .25s ease-out backwards;
+}
+
+.fc .fc-popover-header {
+    background: var(--sunken);
+    padding: 8px 12px;
     font-weight: 600;
-    font-size: 0.8rem;
-    padding-left: 6px;
+}
+
+/* Нові зміни влітають у свої дні за порядком дат. */
+.shift-card--fresh {
+    animation: deal .4s cubic-bezier(.2, .9, .25, 1) backwards;
+    animation-delay: calc(var(--order, 0) * 14ms);
+}
+
+.fc-event-dragging .shift-card {
+    transform: scale(1.03);
+}
+
+/*
+ * Поки система складає графік, дні по черзі розрізає жовта діагональ.
+ * FullCalendar використовує цей псевдоелемент як clearfix із display: table.
+ */
+.calendar-working .fc .fc-daygrid-day-frame::after {
+    content: '';
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    pointer-events: none;
+    background: color-mix(in srgb, var(--yellow) 45%, transparent);
+    animation: flash 2.2s linear infinite backwards;
+    animation-delay: calc(var(--row, 0) * .22s + var(--col, 0) * .09s);
+}
+
+.fc-daygrid-body tr:nth-child(2) { --row: 1; }
+.fc-daygrid-body tr:nth-child(3) { --row: 2; }
+.fc-daygrid-body tr:nth-child(4) { --row: 3; }
+.fc-daygrid-body tr:nth-child(5) { --row: 4; }
+.fc-daygrid-body tr:nth-child(6) { --row: 5; }
+.fc-daygrid-day:nth-child(2) { --col: 1; }
+.fc-daygrid-day:nth-child(3) { --col: 2; }
+.fc-daygrid-day:nth-child(4) { --col: 3; }
+.fc-daygrid-day:nth-child(5) { --col: 4; }
+.fc-daygrid-day:nth-child(6) { --col: 5; }
+.fc-daygrid-day:nth-child(7) { --col: 6; }
+
+@media (max-width: 599px) {
+    .fc .fc-toolbar-title {
+        font-size: 1.25rem;
+    }
+
+    .fc .fc-button {
+        padding: 5px 9px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after,
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+        animation-duration: .01ms !important;
+        animation-delay: 0ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+    }
 }

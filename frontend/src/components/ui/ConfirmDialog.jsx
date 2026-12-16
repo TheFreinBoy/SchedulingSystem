@@ -20,7 +20,7 @@ export default function ConfirmDialog({
                 {extraContent}
             </DialogContent>
             <DialogActions sx={{ px: 3, pb: 2 }}>
-                <Button onClick={onClose} sx={{ color: '#989898' }}>
+                <Button onClick={onClose} sx={{ color: 'var(--muted)' }}>
                     Скасувати
                 </Button>
                 <Button

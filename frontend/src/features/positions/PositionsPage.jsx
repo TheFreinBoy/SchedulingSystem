@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Box, Button, CircularProgress, TextField } from '@mui/material';
+import { Box, Button, TextField } from '@mui/material';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import { inputSx, primaryBtnSx } from '../../theme/uiStyles';
 import PageHeader from '../../components/ui/PageHeader';
+import PageLoader from '../../components/ui/PageLoader';
 import CrudFormDialog from '../../components/ui/CrudFormDialog';
 import ToastNotification from '../../components/ui/ToastNotification';
 import { useToast } from '../../hooks/useToast';
@@ -81,9 +82,7 @@ export default function PositionsPage() {
             />
 
             {loading ? (
-                <Box sx={{ display: 'flex', justifyContent: 'center', mt: 6 }}>
-                    <CircularProgress color="primary" />
-                </Box>
+                <PageLoader />
             ) : (
                 <PositionsTable positions={positions} onSelect={handleOpenEdit} />
             )}

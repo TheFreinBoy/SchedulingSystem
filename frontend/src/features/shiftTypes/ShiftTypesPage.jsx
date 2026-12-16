@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Box, Button, CircularProgress } from '@mui/material';
+import { Box, Button } from '@mui/material';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import { primaryBtnSx } from '../../theme/uiStyles';
 import { formatTimeDisplay } from '../../utils/formatters';
 import PageHeader from '../../components/ui/PageHeader';
+import PageLoader from '../../components/ui/PageLoader';
 import CrudFormDialog from '../../components/ui/CrudFormDialog';
 import ToastNotification from '../../components/ui/ToastNotification';
 import { useToast } from '../../hooks/useToast';
@@ -120,9 +121,7 @@ export default function ShiftTypesPage() {
             />
 
             {loading ? (
-                <Box sx={{ display: 'flex', justifyContent: 'center', mt: 6 }}>
-                    <CircularProgress color="primary" />
-                </Box>
+                <PageLoader />
             ) : (
                 <ShiftTypesTable
                     shiftTypes={shiftTypes}
