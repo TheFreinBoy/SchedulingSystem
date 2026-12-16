@@ -12,12 +12,13 @@ import ToastNotification from '../../components/ui/ToastNotification';
 import { useToast } from '../../hooks/useToast';
 import { useSchedule } from './hooks/useSchedule';
 import ScheduleToolbar from './components/ScheduleToolbar';
+import PublicationBanner from './components/PublicationBanner';
 import ScheduleCalendar from './components/ScheduleCalendar';
 import ScheduleAuditDialog from './components/ScheduleAuditDialog';
 import ShiftFormDialog from './components/ShiftFormDialog';
 
 export default function SchedulePage() {
-    const { isAdmin } = useAuth();
+    const { user, isAdmin } = useAuth();
     const {
         positions,
         employees,
@@ -32,14 +33,17 @@ export default function SchedulePage() {
         generating,
         validating,
         clearingRange,
+        publishing,
+        publicationStatus,
         saving,
         generateSchedule,
         validateSchedule,
         clearScheduleRange,
+        publishSchedule,
         saveShiftAssignment,
         moveShiftAssignment,
         deleteShiftAssignment,
-    } = useSchedule(isAdmin);
+    } = useSchedule(isAdmin, user.employeeId);
 
     const { toast, showSuccess, showWarning, showError, closeToast } = useToast();
 
@@ -52,6 +56,7 @@ export default function SchedulePage() {
     const [confirmClearDialog, setConfirmClearDialog] = useState(false);
     const [clearManualToo, setClearManualToo] = useState(false);
     const [confirmRebuildDialog, setConfirmRebuildDialog] = useState(false);
+    const [confirmPublishDialog, setConfirmPublishDialog] = useState(false);
     const [auditDialogOpen, setAuditDialogOpen] = useState(false);
     const [auditReport, setAuditReport] = useState(null);
     const [quickDeleteTarget, setQuickDeleteTarget] = useState(null);
@@ -78,6 +83,21 @@ export default function SchedulePage() {
                 showWarning(`${data.message} ${data.warning}`);
             } else {
                 showSuccess(data?.message || 'Розклад успішно згенеровано!');
+            }
+        } catch (err) {
+            showError(err.message);
+        }
+    };
+
+    const handlePublish = async () => {
+        setConfirmPublishDialog(false);
+        if (!validateRange()) return;
+        try {
+            const data = await publishSchedule(genRange.startDate, genRange.endDate);
+            if (data?.warning) {
+                showWarning(`${data.message} ${data.warning}`);
+            } else {
+                showSuccess(data?.message || 'Графік опубліковано.');
             }
         } catch (err) {
             showError(err.message);
@@ -230,7 +250,7 @@ export default function SchedulePage() {
                 subtitle={
                     isAdmin
                         ? 'Натисніть на день для призначення, перетягніть зміну для переносу або натисніть на неї для редагування'
-                        : 'Перегляд актуального розкладу змін за підрозділами'
+                        : 'Опублікований графік. Ваші зміни виділено рамкою'
                 }
             />
 
@@ -242,6 +262,8 @@ export default function SchedulePage() {
                     generating={generating}
                     validating={validating}
                     clearingRange={clearingRange}
+                    publishing={publishing}
+                    onOpenPublishConfirm={() => setConfirmPublishDialog(true)}
                     onGenerate={() => handleGenerate()}
                     onOpenRebuildConfirm={() => setConfirmRebuildDialog(true)}
                     onValidate={handleValidate}
@@ -251,6 +273,8 @@ export default function SchedulePage() {
                     }}
                 />
             )}
+
+            {isAdmin && <PublicationBanner status={publicationStatus} />}
 
             <PositionFilterBar
                 positions={positions}
@@ -334,6 +358,20 @@ export default function SchedulePage() {
                         Система звільнить згенеровані зміни, які порушують правила або перевищують потребу, і знайде їм
                         заміну. За потреби переставить інших працівників. Ручні призначення та минулі дні не
                         зміняться. Період: <strong style={{ color: '#F3F3F3' }}>{genRange.startDate}</strong> –{' '}
+                        <strong style={{ color: '#F3F3F3' }}>{genRange.endDate}</strong>
+                        {selectedPosition ? `, посада: ${selectedPosition.name}` : ''}.
+                    </ConfirmDialog>
+
+                    <ConfirmDialog
+                        open={confirmPublishDialog}
+                        title="Опублікувати графік?"
+                        confirmText="Опублікувати"
+                        confirmSx={{ ...primaryBtnSx, px: 2.5 }}
+                        onConfirm={handlePublish}
+                        onClose={() => setConfirmPublishDialog(false)}
+                    >
+                        Працівники побачать поточну версію графіка замість попередньої. Період:{' '}
+                        <strong style={{ color: '#F3F3F3' }}>{genRange.startDate}</strong> –{' '}
                         <strong style={{ color: '#F3F3F3' }}>{genRange.endDate}</strong>
                         {selectedPosition ? `, посада: ${selectedPosition.name}` : ''}.
                     </ConfirmDialog>

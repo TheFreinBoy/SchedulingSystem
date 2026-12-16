@@ -8,4 +8,6 @@ public sealed class DomainValidationException(string message) : DomainException(
 
 public sealed class ConflictException(string message) : DomainException(message);
 
+public sealed class AuthenticationFailedException(string message) : DomainException(message);
+
 public sealed class ForbiddenAccessException(string message) : DomainException(message);

@@ -8,11 +8,13 @@ import PageHeader from '../../components/ui/PageHeader';
 import CrudFormDialog from '../../components/ui/CrudFormDialog';
 import ToastNotification from '../../components/ui/ToastNotification';
 import { useToast } from '../../hooks/useToast';
+import { useAuth } from '../auth/context/AuthContext';
 import { useAvailabilities } from './hooks/useAvailabilities';
 import AvailabilitiesTable from './components/AvailabilitiesTable';
 import AvailabilityFormFields from './components/AvailabilityFormFields';
 
 export default function AvailabilitiesPage() {
+    const { user, isAdmin } = useAuth();
     const {
         filteredAvailabilities,
         employees,
@@ -25,7 +27,7 @@ export default function AvailabilitiesPage() {
         saving,
         saveAvailability,
         deleteAvailability,
-    } = useAvailabilities();
+    } = useAvailabilities(isAdmin);
     const { toast, showSuccess, showWarning, closeToast } = useToast();
 
     const [dialogOpen, setDialogOpen] = useState(false);
@@ -51,7 +53,7 @@ export default function AvailabilitiesPage() {
     const handleOpenCreate = () => {
         setEditingItem(null);
         setFormData({
-            employeeId: activeEmployees.length > 0 ? activeEmployees[0].id : '',
+            employeeId: isAdmin ? (activeEmployees[0]?.id ?? '') : user.employeeId,
             startDate: getTodayStr(),
             endDate: getTodayStr(),
             absenceTypeId: absenceTypes[0]?.id ?? '',
@@ -120,25 +122,31 @@ export default function AvailabilitiesPage() {
     return (
         <Box sx={{ pb: 4 }}>
             <PageHeader
-                title="Відсутність та доступність"
-                subtitle="Відпустки, лікарняні та вихідні дні, які виключаються під час генерації графіка"
+                title={isAdmin ? 'Відсутність та доступність' : 'Моя відсутність'}
+                subtitle={
+                    isAdmin
+                        ? 'Відпустки, лікарняні та вихідні дні, які виключаються під час генерації графіка'
+                        : 'У ці дні система не призначатиме вам зміни. Натисніть на запис, щоб змінити його'
+                }
                 action={
                     <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ alignItems: { sm: 'center' } }}>
-                        <TextField
-                            select
-                            size="small"
-                            label="Фільтр за працівником"
-                            value={selectedEmployeeFilter}
-                            onChange={(e) => setSelectedEmployeeFilter(e.target.value)}
-                            sx={{ ...inputSx, minWidth: 230 }}
-                        >
-                            <MenuItem value="all">Усі працівники</MenuItem>
-                            {employees.map((emp) => (
-                                <MenuItem key={emp.id} value={emp.id}>
-                                    {formatEmployeeFullName(emp)}
-                                </MenuItem>
-                            ))}
-                        </TextField>
+                        {isAdmin && (
+                            <TextField
+                                select
+                                size="small"
+                                label="Фільтр за працівником"
+                                value={selectedEmployeeFilter}
+                                onChange={(e) => setSelectedEmployeeFilter(e.target.value)}
+                                sx={{ ...inputSx, minWidth: 230 }}
+                            >
+                                <MenuItem value="all">Усі працівники</MenuItem>
+                                {employees.map((emp) => (
+                                    <MenuItem key={emp.id} value={emp.id}>
+                                        {formatEmployeeFullName(emp)}
+                                    </MenuItem>
+                                ))}
+                            </TextField>
+                        )}
 
                         <Button
                             variant="contained"
@@ -161,6 +169,7 @@ export default function AvailabilitiesPage() {
                 </Box>
             ) : (
                 <AvailabilitiesTable
+                    showEmployee={isAdmin}
                     items={filteredAvailabilities}
                     employeePositionIdMap={employeePositionIdMap}
                     positionColorMap={positionColorMap}
@@ -180,6 +189,7 @@ export default function AvailabilitiesPage() {
             >
                 <AvailabilityFormFields
                     formData={formData}
+                    showEmployee={isAdmin}
                     employees={selectableEmployees}
                     absenceTypes={absenceTypes}
                     onChangeField={handleChangeField}

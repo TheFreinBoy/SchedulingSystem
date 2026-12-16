@@ -1,8 +1,11 @@
 import { Box, Typography } from '@mui/material';
 import { Routes, Route, Navigate } from 'react-router-dom';
+import AuthLayout from '../layouts/AuthLayout';
 import MainLayout from '../layouts/MainLayout';
 import ProtectedRoute from './ProtectedRoute';
 import { useAuth, USER_ROLES } from '../features/auth/context/AuthContext';
+import LoginPage from '../features/auth/LoginPage';
+import ChangePasswordPage from '../features/auth/ChangePasswordPage';
 import SchedulePage from '../features/schedule/SchedulePage';
 import EmployeesPage from '../features/employees/EmployeesPage';
 import ShiftTypesPage from '../features/shiftTypes/ShiftTypesPage';
@@ -27,7 +30,15 @@ function HomeOverview() {
 export default function AppRouter() {
     return (
         <Routes>
+            <Route element={<AuthLayout />}>
+                <Route path="/login" element={<LoginPage />} />
+            </Route>
+
             <Route element={<ProtectedRoute />}>
+                <Route element={<AuthLayout />}>
+                    <Route path="/change-password" element={<ChangePasswordPage />} />
+                </Route>
+
                 <Route element={<MainLayout />}>
                     <Route path="/" element={<HomeOverview />} />
                     <Route path="/schedule" element={<SchedulePage />} />

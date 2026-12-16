@@ -19,6 +19,8 @@ import { useToast } from '../../hooks/useToast';
 import { useEmployees } from './hooks/useEmployees';
 import EmployeesTable from './components/EmployeesTable';
 import EmployeeFormFields from './components/EmployeeFormFields';
+import AccountAccessPanel from './components/AccountAccessPanel';
+import CredentialsDialog from './components/CredentialsDialog';
 
 const EMPTY_FORM = {
     firstName: '',
@@ -48,6 +50,8 @@ export default function EmployeesPage() {
         saving,
         saveEmployee,
         deleteEmployee,
+        grantAccess,
+        revokeAccess,
     } = useEmployees();
     const { toast, showSuccess, showWarning, closeToast } = useToast();
 
@@ -55,6 +59,7 @@ export default function EmployeesPage() {
     const [editingEmployee, setEditingEmployee] = useState(null);
     const [formData, setFormData] = useState(EMPTY_FORM);
     const [errorMsg, setErrorMsg] = useState('');
+    const [credentials, setCredentials] = useState(null);
 
     const handleChangeField = (field, value) => {
         setFormData((prev) => ({ ...prev, [field]: value }));
@@ -124,11 +129,32 @@ export default function EmployeesPage() {
         }
     };
 
+    const handleGrantAccess = async () => {
+        setErrorMsg('');
+        try {
+            setCredentials(await grantAccess(editingEmployee.id));
+            setDialogOpen(false);
+        } catch (err) {
+            setErrorMsg(err.message);
+        }
+    };
+
+    const handleRevokeAccess = async () => {
+        setErrorMsg('');
+        try {
+            const res = await revokeAccess(editingEmployee.id);
+            setDialogOpen(false);
+            showSuccess(res.message);
+        } catch (err) {
+            setErrorMsg(err.message);
+        }
+    };
+
     return (
         <Box sx={{ pb: 4 }}>
             <PageHeader
                 title="Працівники"
-                subtitle="Натисніть на рядок працівника, щоб змінити дані або перевести в архів"
+                subtitle="Натисніть на рядок працівника, щоб змінити дані, надати доступ до системи або перевести в архів"
                 action={
                     <Button
                         variant="contained"
@@ -212,7 +238,18 @@ export default function EmployeesPage() {
                     isEditing={Boolean(editingEmployee)}
                     onChangeField={handleChangeField}
                 />
+                {editingEmployee && (
+                    <AccountAccessPanel
+                        status={editingEmployee.accountStatus}
+                        isActiveEmployee={editingEmployee.isActive !== false}
+                        saving={saving}
+                        onGrant={handleGrantAccess}
+                        onRevoke={handleRevokeAccess}
+                    />
+                )}
             </CrudFormDialog>
+
+            <CredentialsDialog credentials={credentials} onClose={() => setCredentials(null)} />
 
             <ToastNotification toast={toast} onClose={closeToast} />
         </Box>

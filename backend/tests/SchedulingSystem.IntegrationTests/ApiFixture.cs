@@ -1,3 +1,4 @@
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Reflection;
 using Microsoft.AspNetCore.Hosting;
@@ -6,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using SchedulingSystem.Application.DTOs.Auth;
 using SchedulingSystem.Infrastructure.Persistence;
 
 namespace SchedulingSystem.IntegrationTests;
@@ -16,10 +18,15 @@ namespace SchedulingSystem.IntegrationTests;
 /// </summary>
 public sealed class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
 {
+    public const string AdminEmail = "admin@example.test";
+    private const string InitialAdminPassword = "Initial-Pass-1";
+    private const string AdminPassword = "Admin-Pass-1";
+
     private static int _counter;
 
     public string ConnectionString { get; } = BuildTestConnectionString();
 
+    /// <summary>Клієнт адміністратора.</summary>
     public HttpClient Client { get; private set; } = null!;
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -27,21 +34,70 @@ public sealed class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
         // Поза Development user-secrets не завантажуються, тож робоча база недосяжна навіть через помилку в налаштуваннях.
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:DefaultConnection", ConnectionString);
+        builder.UseSetting("Jwt:Key", "integration-tests-signing-key-0123456789");
+        builder.UseSetting("InitialAdmin:Email", AdminEmail);
+        builder.UseSetting("InitialAdmin:Password", InitialAdminPassword);
+        builder.UseSetting("Auth:LoginAttemptsPerMinute", "10000");
         builder.UseSetting("Logging:LogLevel:Default", "Warning");
     }
 
     public async Task InitializeAsync()
     {
-        Client = CreateClient();
+        // База має існувати до запуску API: під час старту він створює першого адміністратора.
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(ConnectionString).Options;
+        await using (var migrationContext = new ApplicationDbContext(options))
+        {
+            await migrationContext.Database.MigrateAsync();
+        }
 
-        await using var scope = Services.CreateAsyncScope();
-        var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await using (var scope = Services.CreateAsyncScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database;
+            if (database.GetDbConnection().Database != new NpgsqlConnectionStringBuilder(ConnectionString).Database)
+                throw new InvalidOperationException("Тести підключені не до тимчасової бази.");
+        }
 
-        var expected = new NpgsqlConnectionStringBuilder(ConnectionString).Database;
-        if (context.Database.GetDbConnection().Database != expected)
-            throw new InvalidOperationException("Тести підключені не до тимчасової бази.");
+        Client = await SignInWithNewPasswordAsync(AdminEmail, InitialAdminPassword, AdminPassword);
+    }
 
-        await context.Database.MigrateAsync();
+    // --- Вхід у систему
+
+    public async Task<AuthResponse> LoginAsync(string email, string password)
+    {
+        var response = await CreateClient().PostAsJsonAsync("api/Auth/Login", new { email, password });
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<AuthResponse>())!;
+    }
+
+    public HttpClient CreateClientWithToken(string token)
+    {
+        var client = CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return client;
+    }
+
+    /// <summary>Входить із тимчасовим паролем і одразу змінює його, як це робить користувач.</summary>
+    public async Task<HttpClient> SignInWithNewPasswordAsync(string email, string temporaryPassword, string newPassword)
+    {
+        var login = await LoginAsync(email, temporaryPassword);
+        var response = await CreateClientWithToken(login.Token).PostAsJsonAsync(
+            "api/Auth/ChangePassword",
+            new { currentPassword = temporaryPassword, newPassword });
+        response.EnsureSuccessStatusCode();
+        return CreateClientWithToken((await response.Content.ReadFromJsonAsync<AuthResponse>())!.Token);
+    }
+
+    public async Task<AccountCredentialsDto> GrantAccessAsync(int employeeId)
+    {
+        var response = await Client.PostAsync($"api/Employees/{employeeId}/Account", content: null);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<AccountCredentialsDto>())!;
+    }
+
+    public async Task<HttpClient> CreateEmployeeClientAsync(int employeeId, string password = "Employee-Pass-1")
+    {
+        var credentials = await GrantAccessAsync(employeeId);
+        return await SignInWithNewPasswordAsync(credentials.Email, credentials.TemporaryPassword, password);
     }
 
     async Task IAsyncLifetime.DisposeAsync()

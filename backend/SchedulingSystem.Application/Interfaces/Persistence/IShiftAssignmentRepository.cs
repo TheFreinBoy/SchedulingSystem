@@ -36,7 +36,10 @@ public interface IShiftAssignmentRepository
         int excludeId,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Чи є в працівника зміни в чернетці або в опублікованому графіку.</summary>
     Task<bool> AnyForEmployeeAsync(int employeeId, CancellationToken cancellationToken = default);
+
+    /// <summary>Чи використовується тип зміни в чернетці або в опублікованому графіку.</summary>
     Task<bool> AnyForShiftTypeAsync(int shiftTypeId, CancellationToken cancellationToken = default);
     Task<int> CountForEmployeeInRangeAsync(
         int employeeId,

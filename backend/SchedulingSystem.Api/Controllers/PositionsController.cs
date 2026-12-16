@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SchedulingSystem.Api.Extensions;
 using SchedulingSystem.Application.DTOs.Common;
 using SchedulingSystem.Application.DTOs.Positions;
 using SchedulingSystem.Application.Interfaces.Services;
@@ -14,6 +16,7 @@ public class PositionsController(IPositionService positionService) : ControllerB
         Ok(await positionService.GetAllAsync(cancellationToken));
 
     [HttpPost]
+    [Authorize(Policy = AuthPolicies.Admin)]
     public async Task<ActionResult<PositionDto>> CreatePosition(
         [FromBody] UpsertPositionRequest request,
         CancellationToken cancellationToken)
@@ -23,6 +26,7 @@ public class PositionsController(IPositionService positionService) : ControllerB
     }
 
     [HttpPut("{id:int}")]
+    [Authorize(Policy = AuthPolicies.Admin)]
     public async Task<ActionResult<PositionDto>> UpdatePosition(
         int id,
         [FromBody] UpsertPositionRequest request,
@@ -30,6 +34,7 @@ public class PositionsController(IPositionService positionService) : ControllerB
         Ok(await positionService.UpdateAsync(id, request, cancellationToken));
 
     [HttpDelete("{id:int}")]
+    [Authorize(Policy = AuthPolicies.Admin)]
     public async Task<ActionResult<ActionMessageResponse>> DeletePosition(
         int id,
         CancellationToken cancellationToken) =>

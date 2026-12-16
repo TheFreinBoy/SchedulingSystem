@@ -55,6 +55,8 @@ export default function ScheduleCalendar({
                 eventDurationEditable={false}
                 eventDrop={isAdmin ? onEventDrop : undefined}
                 dayMaxEvents={dayMaxEvents}
+                moreLinkText={(count) => `ще ${count}`}
+                eventOrder="-isOwn,title"
             />
         </Paper>
     );

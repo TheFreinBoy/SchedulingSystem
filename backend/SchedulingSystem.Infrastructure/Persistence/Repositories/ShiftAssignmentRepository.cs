@@ -90,11 +90,13 @@ public class ShiftAssignmentRepository(ApplicationDbContext context) : IShiftAss
             sa => sa.Date == date && sa.ShiftTypeId == shiftTypeId && sa.Id != excludeId,
             cancellationToken);
 
-    public Task<bool> AnyForEmployeeAsync(int employeeId, CancellationToken cancellationToken = default) =>
-        context.ShiftAssignments.AnyAsync(sa => sa.EmployeeId == employeeId, cancellationToken);
+    public async Task<bool> AnyForEmployeeAsync(int employeeId, CancellationToken cancellationToken = default) =>
+        await context.ShiftAssignments.AnyAsync(sa => sa.EmployeeId == employeeId, cancellationToken) ||
+        await context.PublishedShifts.AnyAsync(s => s.EmployeeId == employeeId, cancellationToken);
 
-    public Task<bool> AnyForShiftTypeAsync(int shiftTypeId, CancellationToken cancellationToken = default) =>
-        context.ShiftAssignments.AnyAsync(sa => sa.ShiftTypeId == shiftTypeId, cancellationToken);
+    public async Task<bool> AnyForShiftTypeAsync(int shiftTypeId, CancellationToken cancellationToken = default) =>
+        await context.ShiftAssignments.AnyAsync(sa => sa.ShiftTypeId == shiftTypeId, cancellationToken) ||
+        await context.PublishedShifts.AnyAsync(s => s.ShiftTypeId == shiftTypeId, cancellationToken);
 
     public Task<int> CountForEmployeeInRangeAsync(
         int employeeId,

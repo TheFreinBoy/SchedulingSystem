@@ -14,4 +14,7 @@ export const scheduleApi = {
             params: { startDate, endDate, positionId, includeManual },
         }),
     generate: (payload) => httpClient.post('/ShiftAssignments/Generate', payload),
+    getPublished: (params) => httpClient.get('/PublishedSchedule', { params }),
+    getPublicationStatus: (params) => httpClient.get('/PublishedSchedule/Status', { params }),
+    publish: (payload) => httpClient.post('/PublishedSchedule', payload),
 };

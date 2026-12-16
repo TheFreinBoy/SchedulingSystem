@@ -14,6 +14,7 @@ import PositionBadge from '../../../components/ui/PositionBadge';
 
 export default function AvailabilitiesTable({
     items,
+    showEmployee,
     employeePositionIdMap,
     positionColorMap,
     onSelect,
@@ -23,8 +24,12 @@ export default function AvailabilitiesTable({
             <Table>
                 <TableHead sx={{ bgcolor: '#1D1A1A' }}>
                     <TableRow>
-                        <TableCell sx={tableHeadCellSx}>Працівник</TableCell>
-                        <TableCell sx={tableHeadCellSx}>Посада</TableCell>
+                        {showEmployee && (
+                            <>
+                                <TableCell sx={tableHeadCellSx}>Працівник</TableCell>
+                                <TableCell sx={tableHeadCellSx}>Посада</TableCell>
+                            </>
+                        )}
                         <TableCell sx={tableHeadCellSx}>Період відсутності</TableCell>
                         <TableCell align="center" sx={tableHeadCellSx}>Тривалість</TableCell>
                         <TableCell sx={tableHeadCellSx}>Причина</TableCell>
@@ -33,7 +38,7 @@ export default function AvailabilitiesTable({
                 <TableBody>
                     {items.length === 0 ? (
                         <TableRow>
-                            <TableCell colSpan={5} align="center" sx={{ py: 5, color: '#989898', borderBottom: 'none' }}>
+                            <TableCell colSpan={showEmployee ? 5 : 3} align="center" sx={{ py: 5, color: '#989898', borderBottom: 'none' }}>
                                 Записів про відпустки або відсутність поки немає
                             </TableCell>
                         </TableRow>
@@ -53,12 +58,16 @@ export default function AvailabilitiesTable({
                                     onClick={() => onSelect(item)}
                                     sx={clickableTableRowSx}
                                 >
-                                    <TableCell sx={{ fontWeight: 600, color: '#F3F3F3' }}>
-                                        {item.employeeFullName}
-                                    </TableCell>
-                                    <TableCell>
-                                        <PositionBadge name={item.positionName} palette={posPalette} />
-                                    </TableCell>
+                                    {showEmployee && (
+                                        <>
+                                            <TableCell sx={{ fontWeight: 600, color: '#F3F3F3' }}>
+                                                {item.employeeFullName}
+                                            </TableCell>
+                                            <TableCell>
+                                                <PositionBadge name={item.positionName} palette={posPalette} />
+                                            </TableCell>
+                                        </>
+                                    )}
                                     <TableCell sx={{ fontWeight: 600, color: '#F3F3F3' }}>
                                         {periodLabel}
                                     </TableCell>

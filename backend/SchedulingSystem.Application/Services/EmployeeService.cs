@@ -13,6 +13,7 @@ public class EmployeeService(
     IEmployeeRepository employeeRepository,
     IPositionRepository positionRepository,
     IShiftAssignmentRepository shiftAssignmentRepository,
+    IUserRepository userRepository,
     IUnitOfWork unitOfWork) : IEmployeeService
 {
     public async Task<IReadOnlyList<EmployeeDto>> GetAllAsync(CancellationToken cancellationToken = default)
@@ -93,6 +94,16 @@ public class EmployeeService(
         if (await employeeRepository.ExistsByEmailAsync(email, excludeId: id, cancellationToken))
             throw new ConflictException("Інший працівник з таким Email вже існує.");
 
+        // Працівник входить у систему за тим самим Email, тому він змінюється разом з обліковим записом.
+        var user = await userRepository.GetByEmployeeIdAsync(id, cancellationToken);
+        if (user != null)
+        {
+            if (await userRepository.ExistsByEmailAsync(email, user.Id, cancellationToken))
+                throw new ConflictException("Обліковий запис із таким Email вже існує.");
+
+            user.Email = email;
+        }
+
         employee.FirstName = request.FirstName.Trim();
         employee.LastName = request.LastName.Trim();
         employee.MiddleName = string.IsNullOrWhiteSpace(request.MiddleName) ? null : request.MiddleName.Trim();
@@ -133,6 +144,13 @@ public class EmployeeService(
                     ? $"За працівником лишилися майбутні зміни ({futureShifts} шт.). Щоб знайти заміну, перебудуйте графік."
                     : null);
         }
+
+        var user = await userRepository.GetByEmployeeIdAsync(id, cancellationToken);
+        if (user?.Role == UserRoles.Admin)
+            throw new ConflictException("Неможливо видалити працівника, який є адміністратором системи.");
+
+        if (user != null)
+            userRepository.Remove(user);
 
         employeeRepository.Remove(employee);
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -182,5 +200,6 @@ public class EmployeeService(
             positionName,
             employee.WorkDaysPattern,
             employee.OffDaysPattern,
-            employee.IsActive);
+            employee.IsActive,
+            AccountStatuses.Of(employee.User));
 }

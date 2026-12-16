@@ -21,12 +21,13 @@ import MenuRoundedIcon from '@mui/icons-material/MenuRounded';
 import CalendarMonthRoundedIcon from '@mui/icons-material/CalendarMonthRounded';
 import PeopleAltRoundedIcon from '@mui/icons-material/PeopleAltRounded';
 import PersonRoundedIcon from '@mui/icons-material/PersonRounded';
-import AdminPanelSettingsRoundedIcon from '@mui/icons-material/AdminPanelSettingsRounded';
+import KeyRoundedIcon from '@mui/icons-material/KeyRounded';
+import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded';
 import BadgeRoundedIcon from '@mui/icons-material/BadgeRounded';
 import EventBusyRoundedIcon from '@mui/icons-material/EventBusyRounded';
 import AccessTimeRoundedIcon from '@mui/icons-material/AccessTimeRounded';
 import { Link, Outlet, useLocation } from 'react-router-dom';
-import { useAuth, USER_ROLES } from '../features/auth/context/AuthContext';
+import { useAuth, ROLE_LABELS } from '../features/auth/context/AuthContext';
 
 const NAVIGATION_ITEMS = [
     { text: 'Графіки', path: '/schedule', icon: <CalendarMonthRoundedIcon />, adminOnly: false },
@@ -40,14 +41,9 @@ export default function MainLayout() {
     const [drawerOpen, setDrawerOpen] = useState(false);
     const [profileAnchor, setProfileAnchor] = useState(null);
     const location = useLocation();
-    const { role, isAdmin, switchRole } = useAuth();
+    const { user, isAdmin, logout } = useAuth();
 
     const visibleMenuItems = NAVIGATION_ITEMS.filter((item) => !item.adminOnly || isAdmin);
-
-    const handleRoleSelect = (selectedRole) => {
-        switchRole(selectedRole);
-        setProfileAnchor(null);
-    };
 
     return (
         <Box sx={{ flexGrow: 1, bgcolor: 'background.default', minHeight: '100vh', color: 'text.primary' }}>
@@ -87,7 +83,7 @@ export default function MainLayout() {
                                 color: isAdmin ? '#B4F82C' : '#38BDF8',
                             }}
                         >
-                            {isAdmin ? USER_ROLES.ADMIN : USER_ROLES.EMPLOYEE}
+                            {ROLE_LABELS[user.role]}
                         </Box>
 
                         <Avatar
@@ -121,30 +117,30 @@ export default function MainLayout() {
                             },
                         }}
                     >
-                        <Box sx={{ px: 2, py: 1 }}>
-                            <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-                                РЕЖИМ ПЕРЕГЛЯДУ (DEV)
+                        <Box sx={{ px: 2, py: 1, maxWidth: 280 }}>
+                            <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                                {user.displayName}
+                            </Typography>
+                            <Typography variant="caption" color="text.secondary" sx={{ wordBreak: 'break-all' }}>
+                                {user.email}
                             </Typography>
                         </Box>
                         <Divider sx={{ borderColor: 'rgba(255, 255, 255, 0.06)' }} />
                         <MenuItem
-                            selected={role === USER_ROLES.ADMIN}
-                            onClick={() => handleRoleSelect(USER_ROLES.ADMIN)}
+                            component={Link}
+                            to="/change-password"
+                            onClick={() => setProfileAnchor(null)}
                             sx={{ gap: 1.5, py: 1.2 }}
                         >
-                            <AdminPanelSettingsRoundedIcon fontSize="small" sx={{ color: '#B4F82C' }} />
-                            <Typography variant="body2" fontWeight={600}>
-                                Адміністратор
+                            <KeyRoundedIcon fontSize="small" sx={{ color: '#989898' }} />
+                            <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                                Змінити пароль
                             </Typography>
                         </MenuItem>
-                        <MenuItem
-                            selected={role === USER_ROLES.EMPLOYEE}
-                            onClick={() => handleRoleSelect(USER_ROLES.EMPLOYEE)}
-                            sx={{ gap: 1.5, py: 1.2 }}
-                        >
-                            <BadgeRoundedIcon fontSize="small" sx={{ color: '#38BDF8' }} />
-                            <Typography variant="body2" fontWeight={600}>
-                                Працівник (тільки перегляд)
+                        <MenuItem onClick={logout} sx={{ gap: 1.5, py: 1.2, color: '#F87171' }}>
+                            <LogoutRoundedIcon fontSize="small" />
+                            <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                                Вийти
                             </Typography>
                         </MenuItem>
                     </Menu>

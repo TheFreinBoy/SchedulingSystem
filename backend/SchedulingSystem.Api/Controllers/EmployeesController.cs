@@ -1,4 +1,8 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SchedulingSystem.Api.Extensions;
+using SchedulingSystem.Application.DTOs.Auth;
+using SchedulingSystem.Application.DTOs.Common;
 using SchedulingSystem.Application.DTOs.Employees;
 using SchedulingSystem.Application.Interfaces.Services;
 
@@ -6,7 +10,10 @@ namespace SchedulingSystem.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class EmployeesController(IEmployeeService employeeService) : ControllerBase
+[Authorize(Policy = AuthPolicies.Admin)]
+public class EmployeesController(
+    IEmployeeService employeeService,
+    IAccountService accountService) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<EmployeeDto>>> GetEmployees(CancellationToken cancellationToken) =>
@@ -34,4 +41,13 @@ public class EmployeesController(IEmployeeService employeeService) : ControllerB
         var archiveResult = await employeeService.DeleteOrArchiveAsync(id, cancellationToken);
         return archiveResult is not null ? Ok(archiveResult) : NoContent();
     }
+
+    /// <summary>Надає доступ або скидає пароль. Тимчасовий пароль повертається лише тут.</summary>
+    [HttpPost("{id:int}/Account")]
+    public async Task<ActionResult<AccountCredentialsDto>> GrantAccess(int id, CancellationToken cancellationToken) =>
+        Ok(await accountService.GrantAccessAsync(id, cancellationToken));
+
+    [HttpDelete("{id:int}/Account")]
+    public async Task<ActionResult<ActionMessageResponse>> RevokeAccess(int id, CancellationToken cancellationToken) =>
+        Ok(await accountService.RevokeAccessAsync(id, cancellationToken));
 }

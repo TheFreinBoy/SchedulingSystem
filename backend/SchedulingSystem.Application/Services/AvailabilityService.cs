@@ -1,6 +1,7 @@
 using SchedulingSystem.Application.DTOs.Availabilities;
 using SchedulingSystem.Application.DTOs.Common;
 using SchedulingSystem.Application.Interfaces.Persistence;
+using SchedulingSystem.Application.Interfaces.Security;
 using SchedulingSystem.Application.Interfaces.Services;
 using SchedulingSystem.Domain.Constants;
 using SchedulingSystem.Domain.Entities;
@@ -13,12 +14,17 @@ public class AvailabilityService(
     IAbsenceTypeRepository absenceTypeRepository,
     IEmployeeRepository employeeRepository,
     IShiftAssignmentRepository shiftAssignmentRepository,
+    ICurrentUserService currentUser,
     IUnitOfWork unitOfWork) : IAvailabilityService
 {
     public async Task<IReadOnlyList<EmployeeAvailabilityDto>> GetAllAsync(
         int? employeeId = null,
         CancellationToken cancellationToken = default)
     {
+        // Причини відсутності особисті, тому працівник бачить лише власні записи.
+        if (!currentUser.IsAdmin)
+            employeeId = GetOwnEmployeeId();
+
         var items = await availabilityRepository.GetAllWithDetailsAsync(employeeId, cancellationToken);
 
         return items
@@ -46,6 +52,7 @@ public class AvailabilityService(
         UpsertAvailabilityRequest request,
         CancellationToken cancellationToken = default)
     {
+        EnsureCanManage(request.EmployeeId);
         var comment = await ValidateAvailabilityRequestAsync(request, cancellationToken);
 
         if (!await employeeRepository.ExistsAsync(request.EmployeeId, cancellationToken))
@@ -90,10 +97,12 @@ public class AvailabilityService(
         UpsertAvailabilityRequest request,
         CancellationToken cancellationToken = default)
     {
+        EnsureCanManage(request.EmployeeId);
         var comment = await ValidateAvailabilityRequestAsync(request, cancellationToken);
 
         var availability = await availabilityRepository.GetByIdAsync(id, cancellationToken)
             ?? throw new NotFoundException("Запис не знайдено.");
+        EnsureCanManage(availability.EmployeeId);
 
         if (!await employeeRepository.ExistsAsync(request.EmployeeId, cancellationToken))
             throw new NotFoundException("Працівника не знайдено.");
@@ -134,11 +143,22 @@ public class AvailabilityService(
     {
         var availability = await availabilityRepository.GetByIdAsync(id, cancellationToken)
             ?? throw new NotFoundException("Запис не знайдено.");
+        EnsureCanManage(availability.EmployeeId);
 
         availabilityRepository.Remove(availability);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return new ActionMessageResponse(Message: "Запис видалено.");
+    }
+
+    private int GetOwnEmployeeId() =>
+        currentUser.EmployeeId
+        ?? throw new ForbiddenAccessException("Обліковий запис не пов'язаний із працівником.");
+
+    private void EnsureCanManage(int employeeId)
+    {
+        if (!currentUser.IsAdmin && GetOwnEmployeeId() != employeeId)
+            throw new ForbiddenAccessException("Можна змінювати лише власні записи відсутності.");
     }
 
     private async Task<string?> ValidateAvailabilityRequestAsync(
@@ -171,8 +191,11 @@ public class AvailabilityService(
             endDate,
             cancellationToken);
 
-        return conflictingShiftsCount > 0
+        if (conflictingShiftsCount == 0)
+            return null;
+
+        return currentUser.IsAdmin
             ? $"{prefix}, але у працівника вже є призначені зміни ({conflictingShiftsCount} шт.) у цей період. Щоб знайти заміну, перебудуйте графік."
-            : null;
+            : $"{prefix}, але на цей період у вас уже є зміни ({conflictingShiftsCount} шт.). Повідомте адміністратора, щоб він знайшов заміну.";
     }
 }

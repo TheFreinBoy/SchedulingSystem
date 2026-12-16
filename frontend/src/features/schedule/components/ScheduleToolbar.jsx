@@ -2,6 +2,7 @@ import { Paper, Box, Typography, Stack, TextField, Button, CircularProgress } fr
 import AutoAwesomeRoundedIcon from '@mui/icons-material/AutoAwesomeRounded';
 import AutorenewRoundedIcon from '@mui/icons-material/AutorenewRounded';
 import FactCheckRoundedIcon from '@mui/icons-material/FactCheckRounded';
+import CampaignRoundedIcon from '@mui/icons-material/CampaignRounded';
 import DeleteSweepRoundedIcon from '@mui/icons-material/DeleteSweepRounded';
 import { inputSx, primaryBtnSx } from '../../../theme/uiStyles';
 
@@ -12,12 +13,14 @@ export default function ScheduleToolbar({
     generating,
     validating,
     clearingRange,
+    publishing,
     onGenerate,
     onOpenRebuildConfirm,
     onValidate,
     onOpenClearConfirm,
+    onOpenPublishConfirm,
 }) {
-    const busy = generating || clearingRange || validating;
+    const busy = generating || clearingRange || validating || publishing;
 
     return (
         <Paper
@@ -47,6 +50,7 @@ export default function ScheduleToolbar({
             <Stack
                 direction={{ xs: 'column', sm: 'row' }}
                 spacing={1.25}
+                useFlexGap
                 sx={{ alignItems: { xs: 'stretch', sm: 'center' }, flexWrap: 'wrap' }}
             >
                 <TextField
@@ -139,6 +143,36 @@ export default function ScheduleToolbar({
                     }}
                 >
                     {validating ? 'Перевірка...' : 'Перевірити графік'}
+                </Button>
+                <Button
+                    variant="outlined"
+                    startIcon={
+                        publishing ? (
+                            <CircularProgress size={18} sx={{ color: '#FBBF24' }} />
+                        ) : (
+                            <CampaignRoundedIcon />
+                        )
+                    }
+                    onClick={(e) => {
+                        e.currentTarget.blur();
+                        onOpenPublishConfirm();
+                    }}
+                    disabled={busy}
+                    sx={{
+                        borderColor: 'rgba(251, 191, 36, 0.45)',
+                        color: '#FBBF24',
+                        fontWeight: 700,
+                        px: 2,
+                        py: 0.9,
+                        borderRadius: '10px',
+                        whiteSpace: 'nowrap',
+                        '&:hover': {
+                            borderColor: '#FBBF24',
+                            bgcolor: 'rgba(251, 191, 36, 0.1)',
+                        },
+                    }}
+                >
+                    {publishing ? 'Публікація...' : 'Опублікувати'}
                 </Button>
                 <Button
                     variant="outlined"

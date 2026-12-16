@@ -15,6 +15,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<AbsenceType> AbsenceTypes => Set<AbsenceType>();
     public DbSet<EmployeeAvailability> EmployeeAvailabilities => Set<EmployeeAvailability>();
     public DbSet<ShiftAssignment> ShiftAssignments => Set<ShiftAssignment>();
+    public DbSet<PublishedShift> PublishedShifts => Set<PublishedShift>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {

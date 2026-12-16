@@ -1,3 +1,5 @@
+import { tokenStorage } from './tokenStorage';
+
 const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5110/api';
 
 export class ApiError extends Error {
@@ -44,7 +46,7 @@ async function parseErrorMessage(response) {
 }
 
 async function request(endpoint, { method = 'GET', body, params, headers = {}, signal } = {}) {
-    const token = localStorage.getItem('auth_token');
+    const token = tokenStorage.get();
     const hasBody = body !== undefined;
 
     const mergedHeaders = {
@@ -61,7 +63,7 @@ async function request(endpoint, { method = 'GET', body, params, headers = {}, s
     });
 
     if (response.status === 401) {
-        localStorage.removeItem('auth_token');
+        tokenStorage.clear();
         window.dispatchEvent(new Event('auth:unauthorized'));
     }
 

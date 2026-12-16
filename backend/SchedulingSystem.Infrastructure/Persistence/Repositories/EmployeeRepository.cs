@@ -14,6 +14,7 @@ public class EmployeeRepository(ApplicationDbContext context) : IEmployeeReposit
         return await context.Employees
             .AsNoTracking()
             .Include(e => e.Position)
+            .Include(e => e.User)
             .Include(e => e.ShiftAssignments.Where(sa => sa.Date >= weekStart && sa.Date <= weekEnd))
             .OrderByDescending(e => e.IsActive)
             .ThenBy(e => e.LastName)

@@ -4,6 +4,7 @@ import { formatEmployeeFullName } from '../../../utils/formatters';
 
 export default function AvailabilityFormFields({
     formData,
+    showEmployee,
     employees,
     absenceTypes,
     onChangeField,
@@ -18,20 +19,22 @@ export default function AvailabilityFormFields({
 
     return (
         <>
-            <TextField
-                select
-                label="Працівник"
-                fullWidth
-                value={formData.employeeId}
-                onChange={(e) => onChangeField('employeeId', e.target.value)}
-                sx={inputSx}
-            >
-                {employees.map((emp) => (
-                    <MenuItem key={emp.id} value={emp.id}>
-                        {formatEmployeeFullName(emp)} ({emp.positionName})
-                    </MenuItem>
-                ))}
-            </TextField>
+            {showEmployee && (
+                <TextField
+                    select
+                    label="Працівник"
+                    fullWidth
+                    value={formData.employeeId}
+                    onChange={(e) => onChangeField('employeeId', e.target.value)}
+                    sx={inputSx}
+                >
+                    {employees.map((emp) => (
+                        <MenuItem key={emp.id} value={emp.id}>
+                            {formatEmployeeFullName(emp)} ({emp.positionName})
+                        </MenuItem>
+                    ))}
+                </TextField>
+            )}
 
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
                 <TextField

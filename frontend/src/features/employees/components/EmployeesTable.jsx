@@ -10,6 +10,7 @@ import {
 } from '@mui/material';
 import { POSITION_PALETTE, tableHeadCellSx, clickableTableRowSx } from '../../../theme/uiStyles';
 import { formatEmployeeFullName } from '../../../utils/formatters';
+import { ACCOUNT_STATUS_COLORS, ACCOUNT_STATUS_LABELS } from '../accountStatuses';
 import PositionBadge from '../../../components/ui/PositionBadge';
 
 export default function EmployeesTable({ employees, positionColorMap, onSelect }) {
@@ -24,12 +25,13 @@ export default function EmployeesTable({ employees, positionColorMap, onSelect }
                         <TableCell sx={tableHeadCellSx}>Email</TableCell>
                         <TableCell align="center" sx={tableHeadCellSx}>Години (тиждень)</TableCell>
                         <TableCell align="center" sx={tableHeadCellSx}>Графік</TableCell>
+                        <TableCell sx={tableHeadCellSx}>Доступ</TableCell>
                     </TableRow>
                 </TableHead>
                 <TableBody>
                     {employees.length === 0 ? (
                         <TableRow>
-                            <TableCell colSpan={6} align="center" sx={{ py: 5, color: '#989898', borderBottom: 'none' }}>
+                            <TableCell colSpan={7} align="center" sx={{ py: 5, color: '#989898', borderBottom: 'none' }}>
                                 Працівників за вибраними фільтрами не знайдено
                             </TableCell>
                         </TableRow>
@@ -102,6 +104,7 @@ export default function EmployeesTable({ employees, positionColorMap, onSelect }
                                                 px: 1.5,
                                                 py: 0.65,
                                                 borderRadius: '4px',
+                                                whiteSpace: 'nowrap',
                                                 bgcolor: 'rgba(180, 248, 44, 0.12)',
                                                 color: '#B4F82C',
                                                 fontSize: '0.85rem',
@@ -110,6 +113,14 @@ export default function EmployeesTable({ employees, positionColorMap, onSelect }
                                         >
                                             {emp.workDaysPattern} / {emp.offDaysPattern}
                                         </Box>
+                                    </TableCell>
+                                    <TableCell
+                                        sx={{
+                                            color: isArchived ? '#989898' : ACCOUNT_STATUS_COLORS[emp.accountStatus],
+                                            fontWeight: 600,
+                                        }}
+                                    >
+                                        {isArchived ? '—' : ACCOUNT_STATUS_LABELS[emp.accountStatus]}
                                     </TableCell>
                                 </TableRow>
                             );

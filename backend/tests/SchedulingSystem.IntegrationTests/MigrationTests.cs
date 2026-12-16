@@ -61,6 +61,12 @@ public class MigrationTests
 
             Assert.Equal(Enumerable.Repeat(3, 7), await context.ShiftStaffingNorms.Select(n => n.RequiredStaffCount).ToListAsync());
 
+            // Наявний графік бачили всі, тож після оновлення він вважається опублікованим.
+            var published = await context.PublishedShifts.OrderBy(s => s.Id).ToListAsync();
+            Assert.Equal(
+                assignments.Select(a => (a.Date, a.EmployeeId, a.ShiftTypeId, a.StartTime, a.EndTime)),
+                published.Select(s => (s.Date, s.EmployeeId, s.ShiftTypeId, s.StartTime, s.EndTime)));
+
             await migrator.MigrateAsync(BeforeStrengthenSchema);
 
             Assert.Equal(

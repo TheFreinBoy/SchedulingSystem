@@ -239,6 +239,67 @@ namespace SchedulingSystem.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SchedulingSystem.Domain.Entities.PublishedShift", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<int?>("EmployeeId")
+                        .HasColumnType("integer")
+                        .HasColumnName("employee_id");
+
+                    b.Property<TimeOnly>("EndTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("end_time");
+
+                    b.Property<int>("ShiftTypeId")
+                        .HasColumnType("integer")
+                        .HasColumnName("shift_type_id");
+
+                    b.Property<TimeOnly>("StartTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("start_time");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.HasKey("Id")
+                        .HasName("pk_published_shifts");
+
+                    b.HasIndex("ShiftTypeId")
+                        .HasDatabaseName("ix_published_shifts_shift_type_id");
+
+                    b.HasIndex("Date", "ShiftTypeId")
+                        .HasDatabaseName("ix_published_shifts_date_shift_type_id");
+
+                    b.HasIndex("EmployeeId", "Date")
+                        .IsUnique()
+                        .HasDatabaseName("ix_published_shifts_employee_id_date")
+                        .HasFilter("employee_id IS NOT NULL");
+
+                    b.ToTable("published_shifts", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_published_shifts_time", "start_time <> end_time");
+                        });
+                });
+
             modelBuilder.Entity("SchedulingSystem.Domain.Entities.ShiftAssignment", b =>
                 {
                     b.Property<int>("Id")
@@ -455,6 +516,10 @@ namespace SchedulingSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
 
+                    b.Property<bool>("MustChangePassword")
+                        .HasColumnType("boolean")
+                        .HasColumnName("must_change_password");
+
                     b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasMaxLength(255)
@@ -466,6 +531,10 @@ namespace SchedulingSystem.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("role");
+
+                    b.Property<int>("TokenVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("token_version");
 
                     b.Property<DateTime>("UpdatedAt")
                         .ValueGeneratedOnAdd()
@@ -523,6 +592,26 @@ namespace SchedulingSystem.Infrastructure.Persistence.Migrations
                     b.Navigation("AbsenceType");
 
                     b.Navigation("Employee");
+                });
+
+            modelBuilder.Entity("SchedulingSystem.Domain.Entities.PublishedShift", b =>
+                {
+                    b.HasOne("SchedulingSystem.Domain.Entities.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_published_shifts_employees_employee_id");
+
+                    b.HasOne("SchedulingSystem.Domain.Entities.ShiftType", "ShiftType")
+                        .WithMany()
+                        .HasForeignKey("ShiftTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_published_shifts_shift_types_shift_type_id");
+
+                    b.Navigation("Employee");
+
+                    b.Navigation("ShiftType");
                 });
 
             modelBuilder.Entity("SchedulingSystem.Domain.Entities.ShiftAssignment", b =>

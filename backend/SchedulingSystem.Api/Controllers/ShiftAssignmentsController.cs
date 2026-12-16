@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SchedulingSystem.Api.Extensions;
 using SchedulingSystem.Application.DTOs.Common;
 using SchedulingSystem.Application.DTOs.Schedule;
 using SchedulingSystem.Application.Interfaces.Services;
@@ -7,6 +9,7 @@ namespace SchedulingSystem.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize(Policy = AuthPolicies.Admin)]
 public class ShiftAssignmentsController(IScheduleService scheduleService) : ControllerBase
 {
     [HttpGet]

@@ -16,6 +16,7 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
             NotFoundException ex => (StatusCodes.Status404NotFound, "Ресурс не знайдено", ex.Message),
             DomainValidationException ex => (StatusCodes.Status400BadRequest, "Помилка валідації", ex.Message),
             ConflictException ex => (StatusCodes.Status409Conflict, "Конфлікт даних", ex.Message),
+            AuthenticationFailedException ex => (StatusCodes.Status401Unauthorized, "Помилка входу", ex.Message),
             ForbiddenAccessException ex => (StatusCodes.Status403Forbidden, "Доступ заборонено", ex.Message),
             _ => (StatusCodes.Status500InternalServerError, "Внутрішня помилка сервера", "Сталася непередбачена помилка на сервері.")
         };

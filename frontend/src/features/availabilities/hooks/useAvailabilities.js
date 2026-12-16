@@ -4,7 +4,17 @@ import { employeesApi } from '../../employees/api/employeesApi';
 import { positionsApi } from '../../positions/api/positionsApi';
 import { buildPositionColorMap } from '../../../theme/uiStyles';
 
-export function useAvailabilities() {
+/** Список працівників потрібен лише адміністратору: працівник отримує від API тільки власні записи. */
+async function loadAvailabilityData(isAdmin) {
+    const [items, positionList, employeeList] = await Promise.all([
+        availabilitiesApi.getAll(),
+        positionsApi.getAll(),
+        isAdmin ? employeesApi.getAll() : Promise.resolve([]),
+    ]);
+    return { items, positionList, employeeList };
+}
+
+export function useAvailabilities(isAdmin) {
     const [availabilities, setAvailabilities] = useState([]);
     const [employees, setEmployees] = useState([]);
     const [positions, setPositions] = useState([]);
@@ -13,48 +23,35 @@ export function useAvailabilities() {
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
 
-    const refreshData = useCallback(async () => {
-        const [availData, empData, posData] = await Promise.all([
-            availabilitiesApi.getAll(),
-            employeesApi.getAll(),
-            positionsApi.getAll(),
-        ]);
-        setAvailabilities(Array.isArray(availData) ? availData : []);
-        setEmployees(Array.isArray(empData) ? empData : []);
-        setPositions(Array.isArray(posData) ? posData : []);
+    const applyData = useCallback(({ items, positionList, employeeList }) => {
+        setAvailabilities(items);
+        setPositions(positionList);
+        setEmployees(employeeList);
     }, []);
+
+    const refreshData = useCallback(
+        async () => applyData(await loadAvailabilityData(isAdmin)),
+        [applyData, isAdmin]
+    );
 
     useEffect(() => {
         let cancelled = false;
 
-        async function loadInitial() {
-            try {
-                const [availData, empData, posData, typeData] = await Promise.all([
-                    availabilitiesApi.getAll(),
-                    employeesApi.getAll(),
-                    positionsApi.getAll(),
-                    availabilitiesApi.getAbsenceTypes(),
-                ]);
-                if (!cancelled) {
-                    setAvailabilities(Array.isArray(availData) ? availData : []);
-                    setEmployees(Array.isArray(empData) ? empData : []);
-                    setPositions(Array.isArray(posData) ? posData : []);
-                    setAbsenceTypes(Array.isArray(typeData) ? typeData : []);
-                }
-            } catch (error) {
-                console.error('Помилка завантаження доступності:', error);
-            } finally {
-                if (!cancelled) {
-                    setLoading(false);
-                }
-            }
-        }
+        Promise.all([loadAvailabilityData(isAdmin), availabilitiesApi.getAbsenceTypes()])
+            .then(([data, typeList]) => {
+                if (cancelled) return;
+                applyData(data);
+                setAbsenceTypes(typeList);
+            })
+            .catch((error) => console.error('Помилка завантаження доступності:', error))
+            .finally(() => {
+                if (!cancelled) setLoading(false);
+            });
 
-        loadInitial();
         return () => {
             cancelled = true;
         };
-    }, []);
+    }, [applyData, isAdmin]);
 
     const positionColorMap = useMemo(() => buildPositionColorMap(positions), [positions]);
 

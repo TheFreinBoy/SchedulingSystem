@@ -12,7 +12,8 @@ public record EmployeeDto(
     string PositionName,
     int WorkDaysPattern,
     int OffDaysPattern,
-    bool IsActive);
+    bool IsActive,
+    string AccountStatus);
 
 public record CreateEmployeeRequest(
     string FirstName,

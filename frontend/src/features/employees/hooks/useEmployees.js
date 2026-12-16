@@ -125,6 +125,20 @@ export function useEmployees() {
         }
     };
 
+    const changeAccess = async (request) => {
+        setSaving(true);
+        try {
+            const result = await request();
+            await refreshData();
+            return result;
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const grantAccess = (id) => changeAccess(() => employeesApi.grantAccess(id));
+    const revokeAccess = (id) => changeAccess(() => employeesApi.revokeAccess(id));
+
     return {
         employees,
         filteredEmployees,
@@ -141,5 +155,7 @@ export function useEmployees() {
         saving,
         saveEmployee,
         deleteEmployee,
+        grantAccess,
+        revokeAccess,
     };
 }

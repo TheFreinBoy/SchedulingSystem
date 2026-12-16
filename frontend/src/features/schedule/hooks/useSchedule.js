@@ -5,11 +5,29 @@ import { shiftTypesApi } from '../../shiftTypes/api/shiftTypesApi';
 import { employeesApi } from '../../employees/api/employeesApi';
 import { buildPositionColorMap } from '../../../theme/uiStyles';
 
-export function useSchedule(isAdmin) {
+/** Адміністратор працює з чернеткою графіка, працівник бачить лише опубліковану версію. */
+async function loadScheduleData(isAdmin) {
+    if (!isAdmin) {
+        const [assignments, positionList] = await Promise.all([scheduleApi.getPublished(), positionsApi.getAll()]);
+        return { assignments, positionList, shiftTypeList: [], employeeList: [], status: null };
+    }
+
+    const [assignments, positionList, shiftTypeList, employeeList, status] = await Promise.all([
+        scheduleApi.getAll(),
+        positionsApi.getAll(),
+        shiftTypesApi.getAll(),
+        employeesApi.getAll(),
+        scheduleApi.getPublicationStatus(),
+    ]);
+    return { assignments, positionList, shiftTypeList, employeeList, status };
+}
+
+export function useSchedule(isAdmin, ownEmployeeId = null) {
     const [rawAssignments, setRawAssignments] = useState([]);
     const [positions, setPositions] = useState([]);
     const [employees, setEmployees] = useState([]);
     const [shiftTypes, setShiftTypes] = useState([]);
+    const [publicationStatus, setPublicationStatus] = useState(null);
     const [loading, setLoading] = useState(true);
 
     const [selectedPositionId, setSelectedPositionId] = useState('all');
@@ -17,58 +35,38 @@ export function useSchedule(isAdmin) {
     const [generating, setGenerating] = useState(false);
     const [validating, setValidating] = useState(false);
     const [clearingRange, setClearingRange] = useState(false);
+    const [publishing, setPublishing] = useState(false);
     const [saving, setSaving] = useState(false);
 
-    const refreshAllData = useCallback(async () => {
-        const [schedData, posData, typesData, empData] = await Promise.all([
-            scheduleApi.getAll(),
-            positionsApi.getAll(),
-            shiftTypesApi.getAll(),
-            isAdmin ? employeesApi.getAll() : Promise.resolve([]),
-        ]);
+    const applyData = useCallback(({ assignments, positionList, shiftTypeList, employeeList, status }) => {
+        setRawAssignments(assignments);
+        setPositions(positionList);
+        setShiftTypes(shiftTypeList);
+        setEmployees(employeeList);
+        setPublicationStatus(status);
+    }, []);
 
-        setRawAssignments(Array.isArray(schedData) ? schedData : []);
-        setPositions(Array.isArray(posData) ? posData : []);
-        setShiftTypes(Array.isArray(typesData) ? typesData : []);
-        if (isAdmin) {
-            setEmployees(Array.isArray(empData) ? empData : []);
-        }
-    }, [isAdmin]);
+    const refreshAllData = useCallback(
+        async () => applyData(await loadScheduleData(isAdmin)),
+        [applyData, isAdmin]
+    );
 
     useEffect(() => {
         let cancelled = false;
 
-        async function loadInitial() {
-            try {
-                const [schedData, posData, typesData, empData] = await Promise.all([
-                    scheduleApi.getAll(),
-                    positionsApi.getAll(),
-                    shiftTypesApi.getAll(),
-                    isAdmin ? employeesApi.getAll() : Promise.resolve([]),
-                ]);
+        loadScheduleData(isAdmin)
+            .then((data) => {
+                if (!cancelled) applyData(data);
+            })
+            .catch((error) => console.error('Помилка завантаження даних розкладу:', error))
+            .finally(() => {
+                if (!cancelled) setLoading(false);
+            });
 
-                if (!cancelled) {
-                    setRawAssignments(Array.isArray(schedData) ? schedData : []);
-                    setPositions(Array.isArray(posData) ? posData : []);
-                    setShiftTypes(Array.isArray(typesData) ? typesData : []);
-                    if (isAdmin) {
-                        setEmployees(Array.isArray(empData) ? empData : []);
-                    }
-                }
-            } catch (error) {
-                console.error('Помилка завантаження даних розкладу:', error);
-            } finally {
-                if (!cancelled) {
-                    setLoading(false);
-                }
-            }
-        }
-
-        loadInitial();
         return () => {
             cancelled = true;
         };
-    }, [isAdmin]);
+    }, [applyData, isAdmin]);
 
     const positionColorMap = useMemo(() => buildPositionColorMap(positions), [positions]);
 
@@ -82,7 +80,7 @@ export function useSchedule(isAdmin) {
 
     const enrichedEvents = useMemo(() => {
         return rawAssignments.map((shift) => {
-            const isUnassigned = shift.status === 'Unassigned' || !shift.employeeId;
+            const isUnassigned = !shift.employeeId;
             const stInfo = shiftTypeMap[shift.shiftTypeId];
             return {
                 id: String(shift.id),
@@ -96,12 +94,13 @@ export function useSchedule(isAdmin) {
                     employeeId: shift.employeeId ?? '',
                     shiftTypeId: shift.shiftTypeId,
                     rawDate: shift.date,
-                    positionId: stInfo?.positionId ?? null,
-                    positionName: stInfo?.positionName ?? '',
+                    positionId: shift.positionId ?? stInfo?.positionId ?? null,
+                    positionName: shift.positionName ?? stInfo?.positionName ?? '',
+                    isOwn: !isUnassigned && shift.employeeId === ownEmployeeId,
                 },
             };
         });
-    }, [rawAssignments, shiftTypeMap]);
+    }, [rawAssignments, shiftTypeMap, ownEmployeeId]);
 
     const filteredEvents = useMemo(() => {
         if (selectedPositionId === 'all') return enrichedEvents;
@@ -172,6 +171,21 @@ export function useSchedule(isAdmin) {
         }
     };
 
+    const publishSchedule = async (startDate, endDate) => {
+        setPublishing(true);
+        try {
+            const res = await scheduleApi.publish({
+                startDate,
+                endDate,
+                positionId: selectedPosition ? selectedPosition.id : null,
+            });
+            await refreshAllData();
+            return res;
+        } finally {
+            setPublishing(false);
+        }
+    };
+
     const saveShiftAssignment = async (editingId, formData) => {
         setSaving(true);
         try {
@@ -224,10 +238,13 @@ export function useSchedule(isAdmin) {
         generating,
         validating,
         clearingRange,
+        publishing,
+        publicationStatus,
         saving,
         generateSchedule,
         validateSchedule,
         clearScheduleRange,
+        publishSchedule,
         saveShiftAssignment,
         moveShiftAssignment,
         deleteShiftAssignment,
