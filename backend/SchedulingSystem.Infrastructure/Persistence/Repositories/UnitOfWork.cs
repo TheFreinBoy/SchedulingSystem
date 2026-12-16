@@ -13,6 +13,10 @@ public class UnitOfWork(ApplicationDbContext context) : IUnitOfWork
         {
             return await context.SaveChangesAsync(cancellationToken);
         }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ConflictException("Цей запис щойно змінив або видалив інший користувач. Оновіть сторінку.");
+        }
         catch (Exception ex) when (ToDomainException(FindPostgresException(ex)) is { } domainException)
         {
             throw domainException;

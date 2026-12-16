@@ -675,7 +675,7 @@ public class ScheduleGeneratorService(
 
                 var potentialRelocators = cohort
                     .Where(e => !workedOnOpenDate.Contains(e.Id) &&
-                                !e.Availabilities.Any(a => a.ContainsDate(openDate)))
+                                !e.Availabilities.Any(a => a.BlocksWorkOn(openDate)))
                     .ToList();
 
                 foreach (var e1 in potentialRelocators)
@@ -793,7 +793,7 @@ public class ScheduleGeneratorService(
                         if (receiver.Id == originalEmpId)
                             continue;
 
-                        if (receiver.Availabilities.Any(a => a.ContainsDate(assignment.Date)))
+                        if (receiver.Availabilities.Any(a => a.BlocksWorkOn(assignment.Date)))
                             continue;
 
                         if (activeAssignments.Any(sa => sa.EmployeeId == receiver.Id && sa.Date == assignment.Date))
@@ -855,8 +855,8 @@ public class ScheduleGeneratorService(
                         var emp2 = cohort.First(e => e.Id == emp2Id);
                         var s2 = shiftTypesMap[a2.ShiftTypeId];
 
-                        if (emp1.Availabilities.Any(a => a.ContainsDate(a2.Date)) ||
-                            emp2.Availabilities.Any(a => a.ContainsDate(a1.Date)))
+                        if (emp1.Availabilities.Any(a => a.BlocksWorkOn(a2.Date)) ||
+                            emp2.Availabilities.Any(a => a.BlocksWorkOn(a1.Date)))
                         {
                             continue;
                         }

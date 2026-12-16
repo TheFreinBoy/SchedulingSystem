@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Box, Button, CircularProgress, TextField, MenuItem, Stack } from '@mui/material';
+import { Alert, Box, Button, Chip, CircularProgress, TextField, MenuItem, Stack } from '@mui/material';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
+import { useLocation } from 'react-router-dom';
 import { inputSx, primaryBtnSx } from '../../theme/uiStyles';
 import { getTodayStr } from '../../utils/dateUtils';
 import { formatEmployeeFullName } from '../../utils/formatters';
@@ -10,12 +11,21 @@ import ToastNotification from '../../components/ui/ToastNotification';
 import { useToast } from '../../hooks/useToast';
 import { useAuth } from '../auth/context/AuthContext';
 import { useAvailabilities } from './hooks/useAvailabilities';
+import { ABSENCE_STATUSES } from './absenceStatuses';
+import AbsenceDetailsDialog from './components/AbsenceDetailsDialog';
 import AvailabilitiesTable from './components/AvailabilitiesTable';
 import AvailabilityFormFields from './components/AvailabilityFormFields';
 
+function getDialogTitle(isAdmin, isEditing) {
+    if (isAdmin) return isEditing ? 'Редагувати період відсутності' : 'Новий період відсутності';
+    return isEditing ? 'Змінити запит' : 'Новий запит на відсутність';
+}
+
 export default function AvailabilitiesPage() {
     const { user, isAdmin } = useAuth();
+    const location = useLocation();
     const {
+        availabilities,
         filteredAvailabilities,
         employees,
         absenceTypes,
@@ -23,15 +33,20 @@ export default function AvailabilitiesPage() {
         employeePositionIdMap,
         selectedEmployeeFilter,
         setSelectedEmployeeFilter,
+        onlyPending,
+        setOnlyPending,
+        pendingCount,
         loading,
         saving,
         saveAvailability,
+        reviewAvailability,
         deleteAvailability,
-    } = useAvailabilities(isAdmin);
+    } = useAvailabilities(isAdmin, location.key);
     const { toast, showSuccess, showWarning, closeToast } = useToast();
 
     const [dialogOpen, setDialogOpen] = useState(false);
     const [editingItem, setEditingItem] = useState(null);
+    const [detailsId, setDetailsId] = useState(null);
     const [formData, setFormData] = useState({
         employeeId: '',
         startDate: getTodayStr(),
@@ -40,6 +55,9 @@ export default function AvailabilitiesPage() {
         comment: '',
     });
     const [errorMsg, setErrorMsg] = useState('');
+
+    // За ідентифікатором, щоб відкритий діалог показував оновлений запис.
+    const detailsItem = availabilities.find((a) => a.id === detailsId);
 
     const activeEmployees = employees.filter((e) => e.isActive !== false);
     const selectableEmployees = employees.filter(
@@ -76,6 +94,33 @@ export default function AvailabilitiesPage() {
         setDialogOpen(true);
     };
 
+    // Адміністратор редагує чинні записи, а працівник лише свої ще не схвалені запити.
+    const handleSelect = (item) => {
+        const isApproved = item.status === ABSENCE_STATUSES.APPROVED;
+        if (isAdmin === isApproved) {
+            handleOpenEdit(item);
+        } else {
+            setErrorMsg('');
+            setDetailsId(item.id);
+        }
+    };
+
+    const handleReview = async (approve, comment) => {
+        setErrorMsg('');
+        try {
+            const res = await reviewAvailability(detailsItem, approve, comment);
+            setDetailsId(null);
+            if (res.warning) {
+                showWarning(res.warning);
+            } else {
+                showSuccess(res.message);
+            }
+            if (pendingCount === 1) setOnlyPending(false);
+        } catch (err) {
+            setErrorMsg(err.message);
+        }
+    };
+
     const handleSave = async () => {
         if (!formData.employeeId || !formData.startDate || !formData.endDate) {
             setErrorMsg('Оберіть працівника та період дат.');
@@ -108,11 +153,11 @@ export default function AvailabilitiesPage() {
     };
 
     const handleDelete = async () => {
-        if (!editingItem) return;
         setErrorMsg('');
         try {
-            const res = await deleteAvailability(editingItem.id);
+            const res = await deleteAvailability(detailsId ?? editingItem.id);
             setDialogOpen(false);
+            setDetailsId(null);
             showSuccess(res?.message || 'Запис видалено.');
         } catch (err) {
             setErrorMsg(err.message);
@@ -126,7 +171,7 @@ export default function AvailabilitiesPage() {
                 subtitle={
                     isAdmin
                         ? 'Відпустки, лікарняні та вихідні дні, які виключаються під час генерації графіка'
-                        : 'У ці дні система не призначатиме вам зміни. Натисніть на запис, щоб змінити його'
+                        : 'Запит набуває чинності після схвалення. Натисніть на нього, щоб змінити або скасувати'
                 }
                 action={
                     <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ alignItems: { sm: 'center' } }}>
@@ -157,11 +202,33 @@ export default function AvailabilitiesPage() {
                             }}
                             sx={{ ...primaryBtnSx, px: 2.2, py: 1, whiteSpace: 'nowrap' }}
                         >
-                            Додати запис
+                            {isAdmin ? 'Додати запис' : 'Новий запит'}
                         </Button>
                     </Stack>
                 }
             />
+
+            {isAdmin && pendingCount > 0 && (
+                <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
+                    {[
+                        { value: false, label: `Усі (${availabilities.length})` },
+                        { value: true, label: `Очікують рішення (${pendingCount})` },
+                    ].map(({ value, label }) => (
+                        <Chip
+                            key={label}
+                            label={label}
+                            onClick={() => setOnlyPending(value)}
+                            sx={{
+                                fontWeight: 700,
+                                borderRadius: '8px',
+                                bgcolor: onlyPending === value ? '#B4F82C' : '#222222',
+                                color: onlyPending === value ? '#181515' : '#989898',
+                                '&:hover': { bgcolor: onlyPending === value ? '#a3e61e' : 'rgba(255, 255, 255, 0.08)' },
+                            }}
+                        />
+                    ))}
+                </Stack>
+            )}
 
             {loading ? (
                 <Box sx={{ display: 'flex', justifyContent: 'center', mt: 6 }}>
@@ -173,20 +240,27 @@ export default function AvailabilitiesPage() {
                     items={filteredAvailabilities}
                     employeePositionIdMap={employeePositionIdMap}
                     positionColorMap={positionColorMap}
-                    onSelect={handleOpenEdit}
+                    onSelect={handleSelect}
                 />
             )}
 
             <CrudFormDialog
                 open={dialogOpen}
                 onClose={() => setDialogOpen(false)}
-                title={editingItem ? 'Редагувати період відсутності' : 'Новий період відсутності'}
+                title={getDialogTitle(isAdmin, Boolean(editingItem))}
                 isEditing={Boolean(editingItem)}
                 errorMsg={errorMsg}
                 saving={saving}
+                saveText={isAdmin ? 'Зберегти' : 'Надіслати'}
                 onSave={handleSave}
                 onDelete={handleDelete}
             >
+                {editingItem?.status === ABSENCE_STATUSES.REJECTED && (
+                    <Alert severity="warning" sx={{ borderRadius: '10px' }}>
+                        Запит відхилено{editingItem.reviewComment ? `: ${editingItem.reviewComment}` : ''}. Змініть його та
+                        надішліть ще раз.
+                    </Alert>
+                )}
                 <AvailabilityFormFields
                     formData={formData}
                     showEmployee={isAdmin}
@@ -195,6 +269,19 @@ export default function AvailabilitiesPage() {
                     onChangeField={handleChangeField}
                 />
             </CrudFormDialog>
+
+            {detailsItem && (
+                <AbsenceDetailsDialog
+                    key={detailsItem.id}
+                    item={detailsItem}
+                    isAdmin={isAdmin}
+                    saving={saving}
+                    errorMsg={errorMsg}
+                    onReview={handleReview}
+                    onDelete={handleDelete}
+                    onClose={() => setDetailsId(null)}
+                />
+            )}
 
             <ToastNotification toast={toast} onClose={closeToast} duration={5000} />
         </Box>

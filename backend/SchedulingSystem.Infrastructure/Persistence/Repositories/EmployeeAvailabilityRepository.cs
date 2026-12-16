@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SchedulingSystem.Application.Interfaces.Persistence;
+using SchedulingSystem.Domain.Constants;
 using SchedulingSystem.Domain.Entities;
 
 namespace SchedulingSystem.Infrastructure.Persistence.Repositories;
@@ -29,7 +30,27 @@ public class EmployeeAvailabilityRepository(ApplicationDbContext context) : IEmp
     }
 
     public Task<EmployeeAvailability?> GetByIdAsync(int id, CancellationToken cancellationToken = default) =>
-        context.EmployeeAvailabilities.FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
+        context.EmployeeAvailabilities
+            .Include(a => a.Employee)
+            .Include(a => a.AbsenceType)
+            .FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
+
+    public async Task<IReadOnlyList<EmployeeAvailability>> GetApprovedForColleaguesAsync(
+        Employee employee,
+        DateOnly startDate,
+        DateOnly endDate,
+        CancellationToken cancellationToken = default) =>
+        await context.EmployeeAvailabilities
+            .AsNoTracking()
+            .Include(a => a.Employee)
+            .Where(a => a.Status == AbsenceStatuses.Approved &&
+                        a.EmployeeId != employee.Id &&
+                        a.Employee!.PositionId == employee.PositionId &&
+                        a.Employee.IsActive &&
+                        a.StartDate <= endDate &&
+                        a.EndDate >= startDate)
+            .OrderBy(a => a.StartDate)
+            .ToListAsync(cancellationToken);
 
     public Task<bool> HasOverlapAsync(
         int employeeId,
@@ -41,6 +62,7 @@ public class EmployeeAvailabilityRepository(ApplicationDbContext context) : IEmp
         return context.EmployeeAvailabilities.AnyAsync(
             a => (!excludeId.HasValue || a.Id != excludeId.Value) &&
                  a.EmployeeId == employeeId &&
+                 a.Status != AbsenceStatuses.Rejected &&
                  a.StartDate <= endDate &&
                  a.EndDate >= startDate,
             cancellationToken);

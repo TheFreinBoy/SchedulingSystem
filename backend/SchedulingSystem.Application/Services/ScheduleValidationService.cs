@@ -37,7 +37,7 @@ public class ScheduleValidationService(
                 "Посада працівника не відповідає вимогам зміни."));
         }
 
-        var availabilityConflict = employee.Availabilities.FirstOrDefault(a => a.ContainsDate(date));
+        var availabilityConflict = employee.Availabilities.FirstOrDefault(a => a.BlocksWorkOn(date));
         if (availabilityConflict != null)
         {
             violations.Add(new RuleViolation(

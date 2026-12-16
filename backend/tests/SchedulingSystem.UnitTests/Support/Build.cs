@@ -65,13 +65,18 @@ internal static class Build
         string status = ShiftAssignmentStatuses.Generated) =>
         new(date, shiftType, employeeId, status) { Id = Interlocked.Increment(ref _nextAssignmentId) };
 
-    public static EmployeeAvailability Absence(Employee employee, DateOnly start, DateOnly end)
+    public static EmployeeAvailability Absence(
+        Employee employee,
+        DateOnly start,
+        DateOnly end,
+        string status = AbsenceStatuses.Approved)
     {
         var absence = new EmployeeAvailability
         {
             EmployeeId = employee.Id,
             StartDate = start,
             EndDate = end,
+            Status = status,
             AbsenceType = new AbsenceType { Name = "Відпустка" }
         };
         employee.Availabilities.Add(absence);

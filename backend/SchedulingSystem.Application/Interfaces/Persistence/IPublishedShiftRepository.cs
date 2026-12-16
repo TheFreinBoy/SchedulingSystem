@@ -10,6 +10,15 @@ public interface IPublishedShiftRepository
         int? positionId = null,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Зміни працівника від указаної дати, упорядковані за часом.</summary>
+    Task<IReadOnlyList<PublishedShift>> GetForEmployeeAsync(
+        int employeeId,
+        DateOnly fromDate,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Останній день, на який опубліковано графік посади.</summary>
+    Task<DateOnly?> GetLastDateAsync(int positionId, CancellationToken cancellationToken = default);
+
     Task<List<PublishedShift>> GetTrackedInDateRangeAsync(
         DateOnly startDate,
         DateOnly endDate,

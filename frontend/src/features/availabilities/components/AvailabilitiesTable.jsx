@@ -9,8 +9,9 @@ import {
     Box,
 } from '@mui/material';
 import { POSITION_PALETTE, tableHeadCellSx, clickableTableRowSx } from '../../../theme/uiStyles';
-import { calculateInclusiveDays } from '../../../utils/dateUtils';
+import { calculateInclusiveDays, formatPeriod } from '../../../utils/dateUtils';
 import PositionBadge from '../../../components/ui/PositionBadge';
+import AbsenceStatusBadge from './AbsenceStatusBadge';
 
 export default function AvailabilitiesTable({
     items,
@@ -33,22 +34,19 @@ export default function AvailabilitiesTable({
                         <TableCell sx={tableHeadCellSx}>Період відсутності</TableCell>
                         <TableCell align="center" sx={tableHeadCellSx}>Тривалість</TableCell>
                         <TableCell sx={tableHeadCellSx}>Причина</TableCell>
+                        <TableCell sx={tableHeadCellSx}>Стан</TableCell>
                     </TableRow>
                 </TableHead>
                 <TableBody>
                     {items.length === 0 ? (
                         <TableRow>
-                            <TableCell colSpan={showEmployee ? 5 : 3} align="center" sx={{ py: 5, color: '#989898', borderBottom: 'none' }}>
+                            <TableCell colSpan={showEmployee ? 6 : 4} align="center" sx={{ py: 5, color: '#989898', borderBottom: 'none' }}>
                                 Записів про відпустки або відсутність поки немає
                             </TableCell>
                         </TableRow>
                     ) : (
                         items.map((item) => {
                             const days = item.daysCount ?? calculateInclusiveDays(item.startDate, item.endDate);
-                            const periodLabel =
-                                item.startDate === item.endDate
-                                    ? item.startDate
-                                    : `${item.startDate} — ${item.endDate}`;
                             const posId = employeePositionIdMap[item.employeeId];
                             const posPalette = positionColorMap[posId] || POSITION_PALETTE[0];
 
@@ -69,7 +67,7 @@ export default function AvailabilitiesTable({
                                         </>
                                     )}
                                     <TableCell sx={{ fontWeight: 600, color: '#F3F3F3' }}>
-                                        {periodLabel}
+                                        {formatPeriod(item.startDate, item.endDate)}
                                     </TableCell>
                                     <TableCell align="center">
                                         <Box
@@ -107,6 +105,14 @@ export default function AvailabilitiesTable({
                                         {item.comment && (
                                             <Box sx={{ mt: 0.6, color: '#989898', fontSize: '0.82rem' }}>
                                                 {item.comment}
+                                            </Box>
+                                        )}
+                                    </TableCell>
+                                    <TableCell>
+                                        <AbsenceStatusBadge status={item.status} />
+                                        {item.reviewComment && (
+                                            <Box sx={{ mt: 0.6, color: '#989898', fontSize: '0.82rem' }}>
+                                                {item.reviewComment}
                                             </Box>
                                         )}
                                     </TableCell>

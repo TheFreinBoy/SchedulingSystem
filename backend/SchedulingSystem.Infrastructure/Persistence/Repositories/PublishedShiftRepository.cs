@@ -35,6 +35,22 @@ public class PublishedShiftRepository(ApplicationDbContext context) : IPublished
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<PublishedShift>> GetForEmployeeAsync(
+        int employeeId,
+        DateOnly fromDate,
+        CancellationToken cancellationToken = default) =>
+        await context.PublishedShifts
+            .AsNoTracking()
+            .Include(s => s.ShiftType)
+            .Where(s => s.EmployeeId == employeeId && s.Date >= fromDate)
+            .OrderBy(s => s.Date)
+            .ToListAsync(cancellationToken);
+
+    public Task<DateOnly?> GetLastDateAsync(int positionId, CancellationToken cancellationToken = default) =>
+        context.PublishedShifts
+            .Where(s => s.ShiftType!.PositionId == positionId)
+            .MaxAsync(s => (DateOnly?)s.Date, cancellationToken);
+
     public Task<List<PublishedShift>> GetTrackedInDateRangeAsync(
         DateOnly startDate,
         DateOnly endDate,

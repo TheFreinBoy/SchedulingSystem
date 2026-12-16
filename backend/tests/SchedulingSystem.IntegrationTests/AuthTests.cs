@@ -63,7 +63,8 @@ public class AuthTests(ApiFixture api) : ApiTestBase(api)
             "GET api/Auth/Me", "POST api/Auth/ChangePassword", "POST api/Auth/Login",
             "GET api/PublishedSchedule", "GET api/Positions", "GET api/AbsenceTypes",
             "GET api/EmployeeAvailabilities", "POST api/EmployeeAvailabilities",
-            "PUT api/EmployeeAvailabilities/999999", "DELETE api/EmployeeAvailabilities/999999"
+            "PUT api/EmployeeAvailabilities/999999", "DELETE api/EmployeeAvailabilities/999999",
+            "GET api/MySchedule", "GET api/Notifications", "POST api/Notifications/Read"
         ];
 
         foreach (var (method, path, _) in AllEndpoints().Where(e => !allowed.Contains($"{e.Method} {e.Path}")))

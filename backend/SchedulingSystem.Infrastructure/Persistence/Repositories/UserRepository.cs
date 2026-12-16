@@ -36,6 +36,19 @@ public class UserRepository(ApplicationDbContext context) : IUserRepository
     public Task<bool> AnyAdminAsync(CancellationToken cancellationToken = default) =>
         context.Users.AnyAsync(u => u.Role == UserRoles.Admin, cancellationToken);
 
+    public async Task<IReadOnlyList<int>> GetActiveAdminIdsAsync(CancellationToken cancellationToken = default) =>
+        await context.Users
+            .Where(u => u.Role == UserRoles.Admin && u.IsActive)
+            .Select(u => u.Id)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyDictionary<int, int>> GetActiveIdsByEmployeeAsync(
+        IReadOnlyCollection<int> employeeIds,
+        CancellationToken cancellationToken = default) =>
+        await context.Users
+            .Where(u => u.IsActive && u.EmployeeId != null && employeeIds.Contains(u.EmployeeId.Value))
+            .ToDictionaryAsync(u => u.EmployeeId!.Value, u => u.Id, cancellationToken);
+
     public void Add(User user) => context.Users.Add(user);
 
     public void Remove(User user) => context.Users.Remove(user);

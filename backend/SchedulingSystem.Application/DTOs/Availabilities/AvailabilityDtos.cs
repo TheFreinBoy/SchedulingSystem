@@ -10,7 +10,10 @@ public record EmployeeAvailabilityDto(
     int DaysCount,
     int AbsenceTypeId,
     string AbsenceTypeName,
-    string? Comment);
+    string? Comment,
+    string Status,
+    string? ReviewComment,
+    DateTime UpdatedAt);
 
 public record UpsertAvailabilityRequest(
     int EmployeeId,
@@ -18,5 +21,17 @@ public record UpsertAvailabilityRequest(
     DateOnly EndDate,
     int AbsenceTypeId,
     string? Comment = null);
+
+/// <summary>UpdatedAt підтверджує, що рішення стосується саме тієї версії запиту, яку бачив адміністратор.</summary>
+public record ReviewAvailabilityRequest(bool Approve, DateTime UpdatedAt, string? Comment = null);
+
+/// <summary>Що зачепить відсутність: зміни працівника в чернетці та вже відсутні колеги з тієї ж посади.</summary>
+public record AbsenceImpactDto(
+    IReadOnlyList<AffectedShiftDto> Shifts,
+    IReadOnlyList<AbsentColleagueDto> AbsentColleagues);
+
+public record AffectedShiftDto(DateOnly Date, TimeOnly StartTime, TimeOnly EndTime);
+
+public record AbsentColleagueDto(string FullName, DateOnly StartDate, DateOnly EndDate);
 
 public record AbsenceTypeDto(int Id, string Name);

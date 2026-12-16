@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { availabilitiesApi } from '../api/availabilitiesApi';
 import { employeesApi } from '../../employees/api/employeesApi';
 import { positionsApi } from '../../positions/api/positionsApi';
+import { ABSENCE_STATUSES } from '../absenceStatuses';
 import { buildPositionColorMap } from '../../../theme/uiStyles';
 
 /** Список працівників потрібен лише адміністратору: працівник отримує від API тільки власні записи. */
@@ -14,12 +15,16 @@ async function loadAvailabilityData(isAdmin) {
     return { items, positionList, employeeList };
 }
 
-export function useAvailabilities(isAdmin) {
+const isPending = (item) => item.status === ABSENCE_STATUSES.PENDING;
+
+/** reloadKey змінюється при кожному переході на сторінку, зокрема зі сповіщення про запит. */
+export function useAvailabilities(isAdmin, reloadKey) {
     const [availabilities, setAvailabilities] = useState([]);
     const [employees, setEmployees] = useState([]);
     const [positions, setPositions] = useState([]);
     const [absenceTypes, setAbsenceTypes] = useState([]);
     const [selectedEmployeeFilter, setSelectedEmployeeFilter] = useState('all');
+    const [onlyPending, setOnlyPending] = useState(false);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
 
@@ -51,7 +56,7 @@ export function useAvailabilities(isAdmin) {
         return () => {
             cancelled = true;
         };
-    }, [applyData, isAdmin]);
+    }, [applyData, isAdmin, reloadKey]);
 
     const positionColorMap = useMemo(() => buildPositionColorMap(positions), [positions]);
 
@@ -64,9 +69,16 @@ export function useAvailabilities(isAdmin) {
     }, [employees]);
 
     const filteredAvailabilities = useMemo(() => {
-        if (selectedEmployeeFilter === 'all') return availabilities;
-        return availabilities.filter((a) => a.employeeId === Number(selectedEmployeeFilter));
-    }, [availabilities, selectedEmployeeFilter]);
+        const visible = availabilities.filter(
+            (a) =>
+                (selectedEmployeeFilter === 'all' || a.employeeId === Number(selectedEmployeeFilter)) &&
+                (!onlyPending || isPending(a))
+        );
+        // Нерозглянуті запити потребують дії, тому стоять першими.
+        return [...visible.filter(isPending), ...visible.filter((a) => !isPending(a))];
+    }, [availabilities, selectedEmployeeFilter, onlyPending]);
+
+    const pendingCount = useMemo(() => availabilities.filter(isPending).length, [availabilities]);
 
     const saveAvailability = async (editingId, formData) => {
         setSaving(true);
@@ -86,6 +98,21 @@ export function useAvailabilities(isAdmin) {
             await refreshData();
             return result;
         } finally {
+            setSaving(false);
+        }
+    };
+
+    const reviewAvailability = async (item, approve, comment) => {
+        setSaving(true);
+        try {
+            return await availabilitiesApi.review(item.id, {
+                approve,
+                comment: comment.trim() || null,
+                updatedAt: item.updatedAt,
+            });
+        } finally {
+            // Список потрібен свіжим і після відмови: її причиною може бути зміна запиту працівником.
+            await refreshData().catch((error) => console.error('Помилка завантаження доступності:', error));
             setSaving(false);
         }
     };
@@ -110,9 +137,13 @@ export function useAvailabilities(isAdmin) {
         employeePositionIdMap,
         selectedEmployeeFilter,
         setSelectedEmployeeFilter,
+        onlyPending,
+        setOnlyPending,
+        pendingCount,
         loading,
         saving,
         saveAvailability,
+        reviewAvailability,
         deleteAvailability,
     };
 }

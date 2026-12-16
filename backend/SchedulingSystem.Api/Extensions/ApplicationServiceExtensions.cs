@@ -15,6 +15,9 @@ public static class ApplicationServiceExtensions
         services.AddScoped<IScheduleGeneratorService, ScheduleGeneratorService>();
         services.AddScoped<IScheduleService, ScheduleService>();
         services.AddScoped<ISchedulePublicationService, SchedulePublicationService>();
+        services.AddScoped<IMyScheduleService, MyScheduleService>();
+        services.AddScoped<INotificationService, NotificationService>();
+        services.AddSingleton(TimeProvider.System);
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IAccountService, AccountService>();
 

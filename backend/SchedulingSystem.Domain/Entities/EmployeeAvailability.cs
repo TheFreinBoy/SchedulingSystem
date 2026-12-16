@@ -1,4 +1,5 @@
 using SchedulingSystem.Domain.Common;
+using SchedulingSystem.Domain.Constants;
 
 namespace SchedulingSystem.Domain.Entities;
 
@@ -16,7 +17,14 @@ public class EmployeeAvailability : AuditableEntity
 
     public string? Comment { get; set; }
 
+    public string Status { get; set; } = AbsenceStatuses.Approved;
+
+    /// <summary>Пояснення адміністратора до рішення щодо запиту.</summary>
+    public string? ReviewComment { get; set; }
+
     public int GetDaysCount() => EndDate.DayNumber - StartDate.DayNumber + 1;
 
-    public bool ContainsDate(DateOnly date) => StartDate <= date && EndDate >= date;
+    /// <summary>Чи звільняє відсутність працівника від змін цього дня: запит до схвалення нічого не змінює.</summary>
+    public bool BlocksWorkOn(DateOnly date) =>
+        Status == AbsenceStatuses.Approved && StartDate <= date && EndDate >= date;
 }

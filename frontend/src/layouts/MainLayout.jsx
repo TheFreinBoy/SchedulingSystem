@@ -25,16 +25,19 @@ import KeyRoundedIcon from '@mui/icons-material/KeyRounded';
 import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded';
 import BadgeRoundedIcon from '@mui/icons-material/BadgeRounded';
 import EventBusyRoundedIcon from '@mui/icons-material/EventBusyRounded';
+import HomeRoundedIcon from '@mui/icons-material/HomeRounded';
 import AccessTimeRoundedIcon from '@mui/icons-material/AccessTimeRounded';
 import { Link, Outlet, useLocation } from 'react-router-dom';
-import { useAuth, ROLE_LABELS } from '../features/auth/context/AuthContext';
+import { useAuth, ROLE_LABELS, USER_ROLES } from '../features/auth/context/AuthContext';
+import NotificationsMenu from '../features/notifications/components/NotificationsMenu';
 
 const NAVIGATION_ITEMS = [
-    { text: 'Графіки', path: '/schedule', icon: <CalendarMonthRoundedIcon />, adminOnly: false },
-    { text: 'Працівники', path: '/employees', icon: <PeopleAltRoundedIcon />, adminOnly: true },
-    { text: 'Типи змін', path: '/shift-types', icon: <AccessTimeRoundedIcon />, adminOnly: true },
-    { text: 'Посади', path: '/positions', icon: <BadgeRoundedIcon />, adminOnly: true },
-    { text: 'Відсутність', path: '/availabilities', icon: <EventBusyRoundedIcon />, adminOnly: false },
+    { text: 'Мої зміни', path: '/', icon: <HomeRoundedIcon />, roles: [USER_ROLES.EMPLOYEE] },
+    { text: 'Графіки', path: '/schedule', icon: <CalendarMonthRoundedIcon /> },
+    { text: 'Працівники', path: '/employees', icon: <PeopleAltRoundedIcon />, roles: [USER_ROLES.ADMIN] },
+    { text: 'Типи змін', path: '/shift-types', icon: <AccessTimeRoundedIcon />, roles: [USER_ROLES.ADMIN] },
+    { text: 'Посади', path: '/positions', icon: <BadgeRoundedIcon />, roles: [USER_ROLES.ADMIN] },
+    { text: 'Відсутність', path: '/availabilities', icon: <EventBusyRoundedIcon /> },
 ];
 
 export default function MainLayout() {
@@ -43,7 +46,7 @@ export default function MainLayout() {
     const location = useLocation();
     const { user, isAdmin, logout } = useAuth();
 
-    const visibleMenuItems = NAVIGATION_ITEMS.filter((item) => !item.adminOnly || isAdmin);
+    const visibleMenuItems = NAVIGATION_ITEMS.filter((item) => !item.roles || item.roles.includes(user.role));
 
     return (
         <Box sx={{ flexGrow: 1, bgcolor: 'background.default', minHeight: '100vh', color: 'text.primary' }}>
@@ -85,6 +88,8 @@ export default function MainLayout() {
                         >
                             {ROLE_LABELS[user.role]}
                         </Box>
+
+                        <NotificationsMenu />
 
                         <Avatar
                             onClick={(e) => setProfileAnchor(e.currentTarget)}

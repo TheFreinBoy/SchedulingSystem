@@ -20,6 +20,7 @@ export default function CrudFormDialog({
     saving = false,
     onSave,
     onDelete,
+    saveText = 'Зберегти',
     maxWidth = 'sm',
     children,
 }) {
@@ -88,7 +89,7 @@ export default function CrudFormDialog({
                         disabled={saving}
                         sx={{ ...primaryBtnSx, px: 2.5 }}
                     >
-                        {saving ? 'Збереження...' : 'Зберегти'}
+                        {saving ? 'Збереження...' : saveText}
                     </Button>
                 </Box>
             </DialogActions>

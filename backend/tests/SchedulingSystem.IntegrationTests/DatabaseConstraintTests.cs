@@ -64,12 +64,15 @@ public class DatabaseConstraintTests(ApiFixture api) : ApiTestBase(api)
     public async Task Overlapping_absences_are_rejected()
     {
         int id = await Api.CreateEmployeeAsync(await Api.CreatePositionAsync());
-        string Insert(string from, string to) =>
-            $"INSERT INTO employee_availabilities (employee_id, absence_type_id, start_date, end_date) VALUES ({id}, 1, '{from}', '{to}')";
+        string Insert(string from, string to, string status = "Approved") =>
+            $"INSERT INTO employee_availabilities (employee_id, absence_type_id, start_date, end_date, status) VALUES ({id}, 1, '{from}', '{to}', '{status}')";
 
         await Api.ExecuteSqlAsync(Insert("2027-01-01", "2027-01-10"));
         await Api.ExecuteSqlAsync(Insert("2027-01-11", "2027-01-12"));
         await AssertRejectedAsync(Insert("2027-01-10", "2027-01-10"), "ex_employee_availabilities_no_overlap");
+        await AssertRejectedAsync(Insert("2027-01-10", "2027-01-10", "Pending"), "ex_employee_availabilities_no_overlap");
+        await Api.ExecuteSqlAsync(Insert("2027-01-10", "2027-01-10", "Rejected"));
         await AssertRejectedAsync(Insert("2027-02-02", "2027-02-01"), "ck_employee_availabilities_dates");
+        await AssertRejectedAsync(Insert("2027-02-01", "2027-02-01", "Unknown"), "ck_employee_availabilities_status");
     }
 }

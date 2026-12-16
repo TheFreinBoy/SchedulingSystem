@@ -54,6 +54,15 @@ public class ValidationRuleTests
         Assert.Equal(violated, Codes(Day.AddDays(offset), _day).Contains(ScheduleRuleCodes.Unavailable));
     }
 
+    [Theory]
+    [InlineData(AbsenceStatuses.Pending)]
+    [InlineData(AbsenceStatuses.Rejected)]
+    public void Absence_without_approval_does_not_block_work(string status)
+    {
+        Build.Absence(_employee, Day, Day, status);
+        Assert.Empty(Codes(Day, _day));
+    }
+
     [Fact]
     public void Second_shift_on_the_same_day_is_rejected() =>
         Assert.Contains(ScheduleRuleCodes.DoubleBooking, Codes(Day, _day, Worked(0)));

@@ -20,5 +20,13 @@ public interface IAvailabilityService
         UpsertAvailabilityRequest request,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Дані для рішення щодо запиту.</summary>
+    Task<AbsenceImpactDto> GetImpactAsync(int id, CancellationToken cancellationToken = default);
+
+    Task<ActionMessageResponse> ReviewAsync(
+        int id,
+        ReviewAvailabilityRequest request,
+        CancellationToken cancellationToken = default);
+
     Task<ActionMessageResponse> DeleteAsync(int id, CancellationToken cancellationToken = default);
 }

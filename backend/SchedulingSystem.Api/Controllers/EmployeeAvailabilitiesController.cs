@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SchedulingSystem.Api.Extensions;
 using SchedulingSystem.Application.DTOs.Availabilities;
 using SchedulingSystem.Application.DTOs.Common;
 using SchedulingSystem.Application.Interfaces.Services;
@@ -27,6 +29,19 @@ public class EmployeeAvailabilitiesController(IAvailabilityService availabilityS
         [FromBody] UpsertAvailabilityRequest request,
         CancellationToken cancellationToken) =>
         Ok(await availabilityService.UpdateAsync(id, request, cancellationToken));
+
+    [HttpGet("{id:int}/Impact")]
+    [Authorize(Policy = AuthPolicies.Admin)]
+    public async Task<ActionResult<AbsenceImpactDto>> GetImpact(int id, CancellationToken cancellationToken) =>
+        Ok(await availabilityService.GetImpactAsync(id, cancellationToken));
+
+    [HttpPost("{id:int}/Review")]
+    [Authorize(Policy = AuthPolicies.Admin)]
+    public async Task<ActionResult<ActionMessageResponse>> Review(
+        int id,
+        [FromBody] ReviewAvailabilityRequest request,
+        CancellationToken cancellationToken) =>
+        Ok(await availabilityService.ReviewAsync(id, request, cancellationToken));
 
     [HttpDelete("{id:int}")]
     public async Task<ActionResult<ActionMessageResponse>> DeleteAvailability(

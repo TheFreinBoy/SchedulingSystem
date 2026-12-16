@@ -47,7 +47,7 @@ public class MigrationTests
             await migrator.MigrateAsync();
 
             var absences = await context.EmployeeAvailabilities.Include(a => a.AbsenceType).OrderBy(a => a.StartDate).ToListAsync();
-            Assert.Equal([("Лікарняний", null), ("Інше", "Весілля")], absences.Select(a => (a.AbsenceType!.Name, a.Comment)));
+            Assert.Equal([("Лікарняний", null, "Approved"), ("Інше", "Весілля", "Approved")], absences.Select(a => (a.AbsenceType!.Name, a.Comment, a.Status)));
 
             var user = await context.Users.SingleAsync();
             Assert.Equal(("Admin", "hash", 1), (user.Role, user.PasswordHash, user.EmployeeId));
@@ -66,6 +66,13 @@ public class MigrationTests
             Assert.Equal(
                 assignments.Select(a => (a.Date, a.EmployeeId, a.ShiftTypeId, a.StartTime, a.EndTime)),
                 published.Select(s => (s.Date, s.EmployeeId, s.ShiftTypeId, s.StartTime, s.EndTime)));
+
+            // Несхвалений запит не повинен стати чинною відсутністю у старій схемі.
+            await context.Database.ExecuteSqlRawAsync(
+                """
+                INSERT INTO employee_availabilities (employee_id, absence_type_id, start_date, end_date, status)
+                VALUES (1, 1, '2026-04-01', '2026-04-02', 'Pending'), (1, 1, '2026-04-01', '2026-04-02', 'Rejected');
+                """);
 
             await migrator.MigrateAsync(BeforeStrengthenSchema);
 

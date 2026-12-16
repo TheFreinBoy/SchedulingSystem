@@ -11,10 +11,21 @@ public class EmployeeAvailabilityConfiguration : IEntityTypeConfiguration<Employ
     {
         // Перетин періодів одного працівника забороняє EXCLUDE-обмеження
         // ex_employee_availabilities_no_overlap (SQL у міграції).
+        // Відхилені запити воно не враховує.
         builder.ToTable("EmployeeAvailabilities", t =>
-            t.HasCheckConstraint("ck_employee_availabilities_dates", "end_date >= start_date"));
+        {
+            t.HasCheckConstraint("ck_employee_availabilities_dates", "end_date >= start_date");
+            t.HasCheckConstraint(
+                "ck_employee_availabilities_status",
+                $"status IN ('{AbsenceStatuses.Pending}', '{AbsenceStatuses.Approved}', '{AbsenceStatuses.Rejected}')");
+        });
+
+        // Працівник і адміністратор можуть одночасно змінювати один запит: друга зміна отримає конфлікт.
+        builder.Property(a => a.UpdatedAt).IsConcurrencyToken();
 
         builder.Property(a => a.Comment).HasMaxLength(FieldLengths.AbsenceComment);
+        builder.Property(a => a.ReviewComment).HasMaxLength(FieldLengths.AbsenceComment);
+        builder.Property(a => a.Status).HasMaxLength(FieldLengths.AbsenceStatus);
 
         builder.HasIndex(a => new { a.EmployeeId, a.StartDate, a.EndDate });
 

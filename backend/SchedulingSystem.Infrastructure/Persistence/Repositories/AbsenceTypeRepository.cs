@@ -14,6 +14,6 @@ public class AbsenceTypeRepository(ApplicationDbContext context) : IAbsenceTypeR
             .ToListAsync(cancellationToken);
     }
 
-    public Task<bool> ExistsAsync(int id, CancellationToken cancellationToken = default) =>
-        context.AbsenceTypes.AnyAsync(t => t.Id == id, cancellationToken);
+    public Task<AbsenceType?> GetByIdAsync(int id, CancellationToken cancellationToken = default) =>
+        context.AbsenceTypes.FirstOrDefaultAsync(t => t.Id == id, cancellationToken);
 }

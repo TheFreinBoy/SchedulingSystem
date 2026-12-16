@@ -12,6 +12,7 @@ public class SchedulePublicationService(
     IPublishedShiftRepository publishedShiftRepository,
     IShiftAssignmentRepository shiftAssignmentRepository,
     IScheduleValidationService validationService,
+    INotificationService notificationService,
     IUnitOfWork unitOfWork) : ISchedulePublicationService
 {
     public async Task<IReadOnlyList<PublishedShiftDto>> GetPublishedAsync(
@@ -108,6 +109,7 @@ public class SchedulePublicationService(
 
         publishedShiftRepository.RemoveRange(removed);
         publishedShiftRepository.AddRange(added);
+        await NotifyAffectedEmployeesAsync(added.Concat(removed), cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         int changedDays = added.Select(s => s.Date).Concat(removed.Select(s => s.Date)).Distinct().Count();
@@ -115,6 +117,23 @@ public class SchedulePublicationService(
         return new ActionMessageResponse(
             $"Графік опубліковано. Оновлено днів: {changedDays}.",
             await BuildWarningAsync(request, draft, cancellationToken));
+    }
+
+    private Task NotifyAffectedEmployeesAsync(
+        IEnumerable<PublishedShift> changedShifts,
+        CancellationToken cancellationToken)
+    {
+        var messages = changedShifts
+            .Where(s => s.EmployeeId.HasValue)
+            .GroupBy(s => s.EmployeeId!.Value, s => s.Date)
+            .ToDictionary(
+                g => g.Key,
+                g => $"Ваш графік оновлено. Змінено днів: {g.Distinct().Count()} ({DateFormat.Period(g.Min(), g.Max())}).");
+
+        return notificationService.NotifyEmployeesAsync(
+            NotificationTypes.SchedulePublished,
+            messages,
+            cancellationToken);
     }
 
     private async Task<string?> BuildWarningAsync(
