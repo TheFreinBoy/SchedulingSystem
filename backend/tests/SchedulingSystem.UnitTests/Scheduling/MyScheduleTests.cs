@@ -120,6 +120,8 @@ public class MyScheduleTests
             throw new NotSupportedException();
         public Task<List<PublishedShift>> GetTrackedInDateRangeAsync(DateOnly startDate, DateOnly endDate, int? positionId, CancellationToken ct) =>
             throw new NotSupportedException();
+        public Task<IReadOnlyList<PublishedShift>> GetVacanciesAsync(int positionId, DateOnly fromDate, CancellationToken ct) =>
+            throw new NotSupportedException();
         public Task<IReadOnlyList<DateOnly>> GetChangedDatesAsync(int? positionId, CancellationToken ct) => throw new NotSupportedException();
         public void AddRange(IEnumerable<PublishedShift> items) => throw new NotSupportedException();
         public void RemoveRange(IEnumerable<PublishedShift> items) => throw new NotSupportedException();

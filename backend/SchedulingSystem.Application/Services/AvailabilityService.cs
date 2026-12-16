@@ -97,7 +97,7 @@ public class AvailabilityService(
             EndDate = request.EndDate,
             AbsenceTypeId = request.AbsenceTypeId,
             Comment = comment,
-            Status = currentUser.IsAdmin ? AbsenceStatuses.Approved : AbsenceStatuses.Pending
+            Status = currentUser.IsAdmin ? RequestStatuses.Approved : RequestStatuses.Pending
         };
         availabilityRepository.Add(availability);
 
@@ -127,7 +127,7 @@ public class AvailabilityService(
         var availability = await GetAvailabilityAsync(id, cancellationToken);
         EnsureCanManage(availability.EmployeeId);
 
-        bool isApproved = availability.Status == AbsenceStatuses.Approved;
+        bool isApproved = availability.Status == RequestStatuses.Approved;
         if (currentUser.IsAdmin && !isApproved)
             throw new ConflictException("Змінювати можна лише схвалені записи. Запит працівника треба схвалити або відхилити.");
         if (!currentUser.IsAdmin && isApproved)
@@ -149,7 +149,7 @@ public class AvailabilityService(
 
         if (!currentUser.IsAdmin)
         {
-            availability.Status = AbsenceStatuses.Pending;
+            availability.Status = RequestStatuses.Pending;
             availability.ReviewComment = null;
             await NotifyAdminsAsync($"{employee.GetShortName()} змінює запит на відсутність: {description}.", cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -184,17 +184,17 @@ public class AvailabilityService(
         ReviewAvailabilityRequest request,
         CancellationToken cancellationToken = default)
     {
-        var comment = NormalizeComment(request.Comment);
+        var comment = RequestComment.Normalize(request.Comment);
         var availability = await GetAvailabilityAsync(id, cancellationToken);
 
-        if (availability.Status != AbsenceStatuses.Pending)
+        if (availability.Status != RequestStatuses.Pending)
             throw new ConflictException("Цей запит уже розглянуто.");
 
         // Працівник міг змінити дати, поки сторінка була відкрита: схвалюється лише те, що бачив адміністратор.
         if (availability.UpdatedAt != request.UpdatedAt)
             throw new ConflictException("Працівник щойно змінив цей запит. Перегляньте його ще раз.");
 
-        availability.Status = request.Approve ? AbsenceStatuses.Approved : AbsenceStatuses.Rejected;
+        availability.Status = request.Approve ? RequestStatuses.Approved : RequestStatuses.Rejected;
         availability.ReviewComment = comment;
 
         var decision = request.Approve ? "схвалено" : "відхилено";
@@ -230,7 +230,7 @@ public class AvailabilityService(
                 $"Адміністратор видалив вашу відсутність: {description}.",
                 cancellationToken);
         }
-        else if (availability.Status == AbsenceStatuses.Approved)
+        else if (availability.Status == RequestStatuses.Approved)
         {
             if (availability.StartDate <= DateOnly.FromDateTime(DateTime.Today))
                 throw new ConflictException("Ця відсутність уже почалася. Щоб змінити її, зверніться до адміністратора.");
@@ -238,7 +238,7 @@ public class AvailabilityService(
             await NotifyAdminsAsync($"{name} скасовує схвалену відсутність: {description}.", cancellationToken);
             message = "Відсутність скасовано.";
         }
-        else if (availability.Status == AbsenceStatuses.Pending)
+        else if (availability.Status == RequestStatuses.Pending)
         {
             await NotifyAdminsAsync($"{name} відкликає запит на відсутність: {description}.", cancellationToken);
             message = "Запит відкликано.";
@@ -275,7 +275,7 @@ public class AvailabilityService(
         var absenceType = await absenceTypeRepository.GetByIdAsync(request.AbsenceTypeId, cancellationToken)
             ?? throw new DomainValidationException("Оберіть причину відсутності з довідника.");
 
-        var comment = NormalizeComment(request.Comment);
+        var comment = RequestComment.Normalize(request.Comment);
 
         if (await availabilityRepository.HasOverlapAsync(
                 request.EmployeeId,
@@ -288,15 +288,6 @@ public class AvailabilityService(
         }
 
         return (absenceType, comment);
-    }
-
-    private static string? NormalizeComment(string? comment)
-    {
-        comment = comment?.Trim();
-        if (comment?.Length > FieldLengths.AbsenceComment)
-            throw new DomainValidationException($"Коментар не може бути довшим за {FieldLengths.AbsenceComment} символів.");
-
-        return string.IsNullOrEmpty(comment) ? null : comment;
     }
 
     private static string Describe(AbsenceType absenceType, EmployeeAvailability availability) =>

@@ -16,6 +16,12 @@ public interface IPublishedShiftRepository
         DateOnly fromDate,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Вакантні місця посади від указаної дати, разом із типом зміни.</summary>
+    Task<IReadOnlyList<PublishedShift>> GetVacanciesAsync(
+        int positionId,
+        DateOnly fromDate,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Останній день, на який опубліковано графік посади.</summary>
     Task<DateOnly?> GetLastDateAsync(int positionId, CancellationToken cancellationToken = default);
 

@@ -55,8 +55,8 @@ public class ValidationRuleTests
     }
 
     [Theory]
-    [InlineData(AbsenceStatuses.Pending)]
-    [InlineData(AbsenceStatuses.Rejected)]
+    [InlineData(RequestStatuses.Pending)]
+    [InlineData(RequestStatuses.Rejected)]
     public void Absence_without_approval_does_not_block_work(string status)
     {
         Build.Absence(_employee, Day, Day, status);

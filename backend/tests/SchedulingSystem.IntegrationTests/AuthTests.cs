@@ -64,6 +64,7 @@ public class AuthTests(ApiFixture api) : ApiTestBase(api)
             "GET api/PublishedSchedule", "GET api/Positions", "GET api/AbsenceTypes",
             "GET api/EmployeeAvailabilities", "POST api/EmployeeAvailabilities",
             "PUT api/EmployeeAvailabilities/999999", "DELETE api/EmployeeAvailabilities/999999",
+            "GET api/OpenShifts", "POST api/OpenShifts/Take", "DELETE api/OpenShifts/Requests/999999",
             "GET api/MySchedule", "GET api/Notifications", "POST api/Notifications/Read"
         ];
 

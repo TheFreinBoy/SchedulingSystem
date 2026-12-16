@@ -69,7 +69,7 @@ internal static class Build
         Employee employee,
         DateOnly start,
         DateOnly end,
-        string status = AbsenceStatuses.Approved)
+        string status = RequestStatuses.Approved)
     {
         var absence = new EmployeeAvailability
         {

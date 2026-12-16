@@ -6,6 +6,7 @@ import { useAuth, USER_ROLES } from '../features/auth/context/AuthContext';
 import LoginPage from '../features/auth/LoginPage';
 import ChangePasswordPage from '../features/auth/ChangePasswordPage';
 import MySchedulePage from '../features/mySchedule/MySchedulePage';
+import OpenShiftsPage from '../features/openShifts/OpenShiftsPage';
 import SchedulePage from '../features/schedule/SchedulePage';
 import EmployeesPage from '../features/employees/EmployeesPage';
 import ShiftTypesPage from '../features/shiftTypes/ShiftTypesPage';
@@ -33,6 +34,7 @@ export default function AppRouter() {
                 <Route element={<MainLayout />}>
                     <Route path="/" element={<HomePage />} />
                     <Route path="/schedule" element={<SchedulePage />} />
+                    <Route path="/open-shifts" element={<OpenShiftsPage />} />
                     <Route path="/availabilities" element={<AvailabilitiesPage />} />
 
                     <Route element={<ProtectedRoute allowedRoles={[USER_ROLES.ADMIN]} />}>

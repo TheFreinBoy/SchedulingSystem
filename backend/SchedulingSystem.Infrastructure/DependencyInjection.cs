@@ -32,6 +32,7 @@ public static class DependencyInjection
         services.AddScoped<IPublishedShiftRepository, PublishedShiftRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<INotificationRepository, NotificationRepository>();
+        services.AddScoped<IOpenShiftRequestRepository, OpenShiftRequestRepository>();
 
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUserService, CurrentUserService>();

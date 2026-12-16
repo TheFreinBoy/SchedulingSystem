@@ -13,7 +13,7 @@ public static class FieldLengths
     public const int AssignmentStatus = 20;
     public const int AbsenceTypeName = 100;
     public const int AbsenceComment = 500;
-    public const int AbsenceStatus = 20;
+    public const int RequestStatus = 20;
     public const int NotificationType = 30;
     public const int NotificationMessage = 1200;
     public const int StaffingExceptionComment = 200;

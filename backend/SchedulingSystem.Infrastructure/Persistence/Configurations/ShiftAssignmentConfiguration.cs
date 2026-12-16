@@ -22,6 +22,9 @@ public class ShiftAssignmentConfiguration : IEntityTypeConfiguration<ShiftAssign
 
         builder.Property(sa => sa.Status).HasMaxLength(FieldLengths.AssignmentStatus);
 
+        // Зміну не можна перезаписати, якщо її тим часом зайняв хтось інший.
+        builder.Property(sa => sa.EmployeeId).IsConcurrencyToken();
+
         builder.HasIndex(sa => new { sa.EmployeeId, sa.Date })
             .IsUnique()
             .HasFilter("employee_id IS NOT NULL");

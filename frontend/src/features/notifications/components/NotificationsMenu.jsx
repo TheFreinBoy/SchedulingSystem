@@ -9,6 +9,10 @@ const TARGET_PATHS = {
     SchedulePublished: '/',
     AbsenceRequest: '/availabilities',
     AbsenceDecision: '/availabilities',
+    OpenShiftsPublished: '/open-shifts',
+    OpenShiftTaken: '/schedule',
+    OpenShiftRequest: '/open-shifts',
+    OpenShiftDecision: '/open-shifts',
 };
 
 export default function NotificationsMenu() {

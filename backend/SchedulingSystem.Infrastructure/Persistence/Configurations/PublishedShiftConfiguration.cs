@@ -11,6 +11,9 @@ public class PublishedShiftConfiguration : IEntityTypeConfiguration<PublishedShi
         builder.ToTable("PublishedShifts", t =>
             t.HasCheckConstraint("ck_published_shifts_time", "start_time <> end_time"));
 
+        // Зміну не можна перезаписати, якщо її тим часом зайняв хтось інший.
+        builder.Property(s => s.EmployeeId).IsConcurrencyToken();
+
         builder.HasIndex(s => new { s.EmployeeId, s.Date })
             .IsUnique()
             .HasFilter("employee_id IS NOT NULL");

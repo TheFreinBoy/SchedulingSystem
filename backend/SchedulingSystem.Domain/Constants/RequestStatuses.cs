@@ -1,7 +1,7 @@
 namespace SchedulingSystem.Domain.Constants;
 
-/// <summary>Стан відсутності. На графік впливають лише схвалені записи.</summary>
-public static class AbsenceStatuses
+/// <summary>Стан запиту працівника. На графік впливають лише схвалені.</summary>
+public static class RequestStatuses
 {
     public const string Pending = "Pending";
     public const string Approved = "Approved";

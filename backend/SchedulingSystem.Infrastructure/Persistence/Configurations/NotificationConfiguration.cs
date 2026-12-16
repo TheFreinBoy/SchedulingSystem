@@ -11,7 +11,7 @@ public class NotificationConfiguration : IEntityTypeConfiguration<Notification>
     {
         builder.ToTable("Notifications", t => t.HasCheckConstraint(
             "ck_notifications_type",
-            $"type IN ('{NotificationTypes.SchedulePublished}', '{NotificationTypes.AbsenceRequest}', '{NotificationTypes.AbsenceDecision}')"));
+            $"type IN ({string.Join(", ", NotificationTypes.All.Select(type => $"'{type}'"))})"));
 
         builder.Property(n => n.Type).HasMaxLength(FieldLengths.NotificationType);
         builder.Property(n => n.Message).HasMaxLength(FieldLengths.NotificationMessage);

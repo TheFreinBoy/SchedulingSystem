@@ -25,6 +25,7 @@ import KeyRoundedIcon from '@mui/icons-material/KeyRounded';
 import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded';
 import BadgeRoundedIcon from '@mui/icons-material/BadgeRounded';
 import EventBusyRoundedIcon from '@mui/icons-material/EventBusyRounded';
+import AddTaskRoundedIcon from '@mui/icons-material/AddTaskRounded';
 import HomeRoundedIcon from '@mui/icons-material/HomeRounded';
 import AccessTimeRoundedIcon from '@mui/icons-material/AccessTimeRounded';
 import { Link, Outlet, useLocation } from 'react-router-dom';
@@ -34,6 +35,7 @@ import NotificationsMenu from '../features/notifications/components/Notification
 const NAVIGATION_ITEMS = [
     { text: 'Мої зміни', path: '/', icon: <HomeRoundedIcon />, roles: [USER_ROLES.EMPLOYEE] },
     { text: 'Графіки', path: '/schedule', icon: <CalendarMonthRoundedIcon /> },
+    { text: 'Відкриті зміни', path: '/open-shifts', icon: <AddTaskRoundedIcon /> },
     { text: 'Працівники', path: '/employees', icon: <PeopleAltRoundedIcon />, roles: [USER_ROLES.ADMIN] },
     { text: 'Типи змін', path: '/shift-types', icon: <AccessTimeRoundedIcon />, roles: [USER_ROLES.ADMIN] },
     { text: 'Посади', path: '/positions', icon: <BadgeRoundedIcon />, roles: [USER_ROLES.ADMIN] },

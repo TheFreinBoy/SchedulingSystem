@@ -259,7 +259,82 @@ namespace SchedulingSystem.Infrastructure.Persistence.Migrations
 
                     b.ToTable("notifications", null, t =>
                         {
-                            t.HasCheckConstraint("ck_notifications_type", "type IN ('SchedulePublished', 'AbsenceRequest', 'AbsenceDecision')");
+                            t.HasCheckConstraint("ck_notifications_type", "type IN ('SchedulePublished', 'AbsenceRequest', 'AbsenceDecision', 'OpenShiftsPublished', 'OpenShiftTaken', 'OpenShiftRequest', 'OpenShiftDecision')");
+                        });
+                });
+
+            modelBuilder.Entity("SchedulingSystem.Domain.Entities.OpenShiftRequest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<int>("EmployeeId")
+                        .HasColumnType("integer")
+                        .HasColumnName("employee_id");
+
+                    b.Property<TimeOnly>("EndTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("end_time");
+
+                    b.Property<string>("ReviewComment")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("review_comment");
+
+                    b.Property<int>("ShiftTypeId")
+                        .HasColumnType("integer")
+                        .HasColumnName("shift_type_id");
+
+                    b.Property<TimeOnly>("StartTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("start_time");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.HasKey("Id")
+                        .HasName("pk_open_shift_requests");
+
+                    b.HasIndex("ShiftTypeId")
+                        .HasDatabaseName("ix_open_shift_requests_shift_type_id");
+
+                    b.HasIndex("Date", "ShiftTypeId")
+                        .HasDatabaseName("ix_open_shift_requests_date_shift_type_id");
+
+                    b.HasIndex("EmployeeId", "Date", "ShiftTypeId", "StartTime", "EndTime")
+                        .IsUnique()
+                        .HasDatabaseName("ix_open_shift_requests_employee_id_date_shift_type_id_start_ti~")
+                        .HasFilter("status = 'Pending'");
+
+                    b.ToTable("open_shift_requests", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_open_shift_requests_status", "status IN ('Pending', 'Approved', 'Rejected')");
+
+                            t.HasCheckConstraint("ck_open_shift_requests_time", "start_time <> end_time");
                         });
                 });
 
@@ -320,6 +395,7 @@ namespace SchedulingSystem.Infrastructure.Persistence.Migrations
                         .HasColumnName("date");
 
                     b.Property<int?>("EmployeeId")
+                        .IsConcurrencyToken()
                         .HasColumnType("integer")
                         .HasColumnName("employee_id");
 
@@ -381,6 +457,7 @@ namespace SchedulingSystem.Infrastructure.Persistence.Migrations
                         .HasColumnName("date");
 
                     b.Property<int?>("EmployeeId")
+                        .IsConcurrencyToken()
                         .HasColumnType("integer")
                         .HasColumnName("employee_id");
 
@@ -665,6 +742,27 @@ namespace SchedulingSystem.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_notifications_users_user_id");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("SchedulingSystem.Domain.Entities.OpenShiftRequest", b =>
+                {
+                    b.HasOne("SchedulingSystem.Domain.Entities.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_open_shift_requests_employees_employee_id");
+
+                    b.HasOne("SchedulingSystem.Domain.Entities.ShiftType", "ShiftType")
+                        .WithMany()
+                        .HasForeignKey("ShiftTypeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_open_shift_requests_shift_types_shift_type_id");
+
+                    b.Navigation("Employee");
+
+                    b.Navigation("ShiftType");
                 });
 
             modelBuilder.Entity("SchedulingSystem.Domain.Entities.PublishedShift", b =>

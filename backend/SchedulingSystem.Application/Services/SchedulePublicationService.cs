@@ -11,6 +11,7 @@ namespace SchedulingSystem.Application.Services;
 public class SchedulePublicationService(
     IPublishedShiftRepository publishedShiftRepository,
     IShiftAssignmentRepository shiftAssignmentRepository,
+    IEmployeeRepository employeeRepository,
     IScheduleValidationService validationService,
     INotificationService notificationService,
     IUnitOfWork unitOfWork) : ISchedulePublicationService
@@ -110,6 +111,7 @@ public class SchedulePublicationService(
         publishedShiftRepository.RemoveRange(removed);
         publishedShiftRepository.AddRange(added);
         await NotifyAffectedEmployeesAsync(added.Concat(removed), cancellationToken);
+        await NotifyAboutVacanciesAsync(added, draft, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         int changedDays = added.Select(s => s.Date).Concat(removed.Select(s => s.Date)).Distinct().Count();
@@ -133,6 +135,35 @@ public class SchedulePublicationService(
         return notificationService.NotifyEmployeesAsync(
             NotificationTypes.SchedulePublished,
             messages,
+            cancellationToken);
+    }
+
+    /// <summary>Повідомляє лише про нові вакансії: незмінені працівники вже бачили.</summary>
+    private async Task NotifyAboutVacanciesAsync(
+        IEnumerable<PublishedShift> added,
+        IReadOnlyList<ShiftAssignment> draft,
+        CancellationToken cancellationToken)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var positionByShiftType = draft
+            .DistinctBy(sa => sa.ShiftTypeId)
+            .ToDictionary(sa => sa.ShiftTypeId, sa => sa.ShiftType!.PositionId);
+
+        var messages = added
+            .Where(s => !s.EmployeeId.HasValue && s.Date >= today)
+            .GroupBy(s => positionByShiftType[s.ShiftTypeId], s => s.Date)
+            .ToDictionary(
+                g => g.Key,
+                g => $"З'явилися відкриті зміни: {g.Count()} ({DateFormat.Period(g.Min(), g.Max())}). Їх можна взяти самостійно.");
+
+        if (messages.Count == 0)
+            return;
+
+        var employees = await employeeRepository.GetActiveByPositionsAsync(messages.Keys.ToList(), cancellationToken);
+
+        await notificationService.NotifyEmployeesAsync(
+            NotificationTypes.OpenShiftsPublished,
+            employees.ToDictionary(e => e.Key, e => messages[e.Value]),
             cancellationToken);
     }
 

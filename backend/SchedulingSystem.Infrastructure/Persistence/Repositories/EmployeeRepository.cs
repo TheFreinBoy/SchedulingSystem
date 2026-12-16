@@ -41,6 +41,13 @@ public class EmployeeRepository(ApplicationDbContext context) : IEmployeeReposit
                 .ThenInclude(a => a.AbsenceType)
             .FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
 
+    public async Task<IReadOnlyDictionary<int, int>> GetActiveByPositionsAsync(
+        IReadOnlyCollection<int> positionIds,
+        CancellationToken cancellationToken = default) =>
+        await context.Employees
+            .Where(e => e.IsActive && positionIds.Contains(e.PositionId))
+            .ToDictionaryAsync(e => e.Id, e => e.PositionId, cancellationToken);
+
     public Task<bool> ExistsAsync(int id, CancellationToken cancellationToken = default) =>
         context.Employees.AnyAsync(e => e.Id == id, cancellationToken);
 

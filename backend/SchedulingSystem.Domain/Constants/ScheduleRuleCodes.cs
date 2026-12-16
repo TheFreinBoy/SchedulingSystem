@@ -11,4 +11,10 @@ public static class ScheduleRuleCodes
     public const string PatternOffLimit = "PATTERN_OFF_LIMIT";
     public const string WeeklyOvertime = "WEEKLY_OVERTIME";
     public const string Understaffed = "UNDERSTAFFED";
+
+    /// <summary>
+    /// Перевищення норми, на яке можна погодитися (підробіток). Решту порушень не можна дозволити:
+    /// відсутність, друга зміна за день або брак відпочинку.
+    /// </summary>
+    public static bool CanBeApproved(string code) => code is PatternWorkLimit or PatternOffLimit or WeeklyOvertime;
 }

@@ -90,6 +90,7 @@ internal sealed class InMemorySchedule :
     // --- Не використовується генератором і валідатором
     Task<IReadOnlyList<Employee>> IEmployeeRepository.GetAllWithWeekAssignmentsAsync(DateOnly s, DateOnly e, CancellationToken ct) => throw new NotSupportedException();
     Task<bool> IEmployeeRepository.ExistsByEmailAsync(string email, int? excludeId, CancellationToken ct) => throw new NotSupportedException();
+    Task<IReadOnlyDictionary<int, int>> IEmployeeRepository.GetActiveByPositionsAsync(IReadOnlyCollection<int> ids, CancellationToken ct) => throw new NotSupportedException();
     void IEmployeeRepository.Add(Employee employee) => throw new NotSupportedException();
     void IEmployeeRepository.Remove(Employee employee) => throw new NotSupportedException();
     Task<IReadOnlyList<ShiftType>> IShiftTypeRepository.GetAllWithPositionAsync(CancellationToken ct) => throw new NotSupportedException();

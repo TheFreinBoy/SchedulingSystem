@@ -17,7 +17,7 @@ public class EmployeeAvailability : AuditableEntity
 
     public string? Comment { get; set; }
 
-    public string Status { get; set; } = AbsenceStatuses.Approved;
+    public string Status { get; set; } = RequestStatuses.Approved;
 
     /// <summary>Пояснення адміністратора до рішення щодо запиту.</summary>
     public string? ReviewComment { get; set; }
@@ -26,5 +26,5 @@ public class EmployeeAvailability : AuditableEntity
 
     /// <summary>Чи звільняє відсутність працівника від змін цього дня: запит до схвалення нічого не змінює.</summary>
     public bool BlocksWorkOn(DateOnly date) =>
-        Status == AbsenceStatuses.Approved && StartDate <= date && EndDate >= date;
+        Status == RequestStatuses.Approved && StartDate <= date && EndDate >= date;
 }

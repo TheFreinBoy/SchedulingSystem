@@ -1,6 +1,8 @@
+using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using SchedulingSystem.Application.Interfaces.Persistence;
+using SchedulingSystem.Domain.Constants;
 using SchedulingSystem.Domain.Exceptions;
 using SchedulingSystem.Infrastructure.Persistence;
 
@@ -24,6 +26,45 @@ public class ConcurrencyTests(ApiFixture api) : ApiTestBase(api)
         var errors = await Task.WhenAll(SaveAsync(scopeA, second), SaveAsync(scopeB, first));
 
         Assert.IsType<ConflictException>(Assert.Single(errors, e => e is not null));
+    }
+
+    /// <summary>Обидва прочитали вакансію вільною. Другий не має витіснити першого в жодній із версій графіка.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Vacancy_read_as_free_cannot_be_overwritten(bool published)
+    {
+        int positionId = await Api.CreatePositionAsync();
+        int first = await Api.CreateEmployeeAsync(positionId);
+        int second = await Api.CreateEmployeeAsync(positionId);
+        int shiftTypeId = await Api.CreateShiftTypeAsync(positionId);
+        (await AssignAsync(Monday, null, shiftTypeId)).EnsureSuccessStatusCode();
+        (await Client.PostAsJsonAsync(
+            "api/PublishedSchedule",
+            new { startDate = Monday, endDate = Monday, positionId })).EnsureSuccessStatusCode();
+
+        await using var scopeA = Api.Services.CreateAsyncScope();
+        await using var scopeB = Api.Services.CreateAsyncScope();
+        await FillVacancyAsync(scopeA, shiftTypeId, first, published);
+        await FillVacancyAsync(scopeB, shiftTypeId, second, published);
+
+        await scopeA.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync();
+        await Assert.ThrowsAsync<ConflictException>(
+            () => scopeB.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync());
+    }
+
+    private static async Task FillVacancyAsync(AsyncServiceScope scope, int shiftTypeId, int employeeId, bool published)
+    {
+        var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        if (published)
+        {
+            (await context.PublishedShifts.SingleAsync(s => s.ShiftTypeId == shiftTypeId)).EmployeeId = employeeId;
+            return;
+        }
+
+        var assignment = await context.ShiftAssignments.SingleAsync(s => s.ShiftTypeId == shiftTypeId);
+        assignment.EmployeeId = employeeId;
+        assignment.Status = ShiftAssignmentStatuses.Manual;
     }
 
     private static async Task LockAsync(AsyncServiceScope scope, int employeeId)

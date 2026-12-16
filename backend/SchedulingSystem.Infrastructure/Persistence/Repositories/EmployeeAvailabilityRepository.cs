@@ -43,7 +43,7 @@ public class EmployeeAvailabilityRepository(ApplicationDbContext context) : IEmp
         await context.EmployeeAvailabilities
             .AsNoTracking()
             .Include(a => a.Employee)
-            .Where(a => a.Status == AbsenceStatuses.Approved &&
+            .Where(a => a.Status == RequestStatuses.Approved &&
                         a.EmployeeId != employee.Id &&
                         a.Employee!.PositionId == employee.PositionId &&
                         a.Employee.IsActive &&
@@ -62,7 +62,7 @@ public class EmployeeAvailabilityRepository(ApplicationDbContext context) : IEmp
         return context.EmployeeAvailabilities.AnyAsync(
             a => (!excludeId.HasValue || a.Id != excludeId.Value) &&
                  a.EmployeeId == employeeId &&
-                 a.Status != AbsenceStatuses.Rejected &&
+                 a.Status != RequestStatuses.Rejected &&
                  a.StartDate <= endDate &&
                  a.EndDate >= startDate,
             cancellationToken);

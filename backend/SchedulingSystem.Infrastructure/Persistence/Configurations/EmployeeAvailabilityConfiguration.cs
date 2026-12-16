@@ -17,7 +17,7 @@ public class EmployeeAvailabilityConfiguration : IEntityTypeConfiguration<Employ
             t.HasCheckConstraint("ck_employee_availabilities_dates", "end_date >= start_date");
             t.HasCheckConstraint(
                 "ck_employee_availabilities_status",
-                $"status IN ('{AbsenceStatuses.Pending}', '{AbsenceStatuses.Approved}', '{AbsenceStatuses.Rejected}')");
+                $"status IN ('{RequestStatuses.Pending}', '{RequestStatuses.Approved}', '{RequestStatuses.Rejected}')");
         });
 
         // Працівник і адміністратор можуть одночасно змінювати один запит: друга зміна отримає конфлікт.
@@ -25,7 +25,7 @@ public class EmployeeAvailabilityConfiguration : IEntityTypeConfiguration<Employ
 
         builder.Property(a => a.Comment).HasMaxLength(FieldLengths.AbsenceComment);
         builder.Property(a => a.ReviewComment).HasMaxLength(FieldLengths.AbsenceComment);
-        builder.Property(a => a.Status).HasMaxLength(FieldLengths.AbsenceStatus);
+        builder.Property(a => a.Status).HasMaxLength(FieldLengths.RequestStatus);
 
         builder.HasIndex(a => new { a.EmployeeId, a.StartDate, a.EndDate });
 
